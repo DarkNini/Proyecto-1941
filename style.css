@@ -1,0 +1,46 @@
+/* 1941 — estilos base. El área de juego es un canvas 480x640 (3:4)
+   escalado por JS (renderer.js) sin deformarse. */
+:root { --bg: #05070d; }
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+  overscroll-behavior: none;      /* sin pull-to-refresh ni rebote */
+  touch-action: none;             /* sin scroll ni zoom por gestos */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Contenedor a pantalla completa que respeta notch / zonas seguras */
+#app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+#game {
+  display: block;
+  background: #000;
+  touch-action: none;
+  image-rendering: crisp-edges;   /* fallback */
+  image-rendering: pixelated;
+  /* Tamaño provisional antes de que JS calcule el escalado exacto */
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 3 / 4;
+}
