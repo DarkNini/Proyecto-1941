@@ -6,7 +6,7 @@
  *   P2: Flechas, Enter / Numpad0 (disparo), Shift der. / Numpad. (Loop)
  *
  * Los controles táctiles se inyectan con setTouch() y solo afectan al P1.
- * M activa/desactiva sonido (Fase 6). Escape pausa/reanuda.
+ * M activa/desactiva sonido. Escape pausa/reanuda (y vuelve atrás en los menús).
  */
 
 const KEYMAP = [
@@ -52,8 +52,6 @@ export class Input {
   }
 
   releaseAll() { this.down.clear(); this.pressedNow.clear(); }
-
-  anyActivity() { return this.down.size > 0 || this.pressedNow.size > 0; }
 
   /** true si la tecla se pulsó desde el último fotograma (flanco). */
   wasPressed(code) {

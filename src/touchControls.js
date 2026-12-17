@@ -14,6 +14,7 @@
  */
 import { GAME_W, GAME_H } from './config.js';
 import { clamp } from './utils.js';
+import { drawText, textHeight } from './ui.js';
 
 /* ── Configuración visual ──────────────────────────────────────── */
 
@@ -48,6 +49,9 @@ export class TouchControls {
     /** true mientras los controles táctiles deben mostrarse y responder. */
     this.enabled = false;
 
+    /** true mientras hay un menú abierto: los toques van a la interfaz, no al combate. */
+    this.suspended = false;
+
     /** Opacidad de los controles (configurable, 0-1). */
     this.opacity = 0.55;
 
@@ -65,7 +69,6 @@ export class TouchControls {
 
     /* ── Estado de los botones ── */
     this._firePid = -1;
-    this._hadActivity = false;
     this.fireDown = false;
     this._fireJustPressed = false;
 
@@ -110,8 +113,21 @@ export class TouchControls {
 
   /* ── Eventos ─────────────────────────────────────────────────── */
 
+  /** Suelta todo (dedos, botones y flancos pendientes). */
+  reset() {
+    this._stickPid = this._firePid = this._loopPid = -1;
+    this.stickX = this.stickY = 0;
+    this.fireDown = this.loopDown = false;
+    this._fireJustPressed = this._loopJustPressed = this._pauseJustPressed = false;
+  }
+
+  setSuspended(v) {
+    if (v && !this.suspended) this.reset();
+    this.suspended = v;
+  }
+
   _onDown(e) {
-    if (!this.enabled) return;
+    if (!this.enabled || this.suspended) return;
     e.preventDefault();
     this._hideTimer = 0;
 
@@ -157,7 +173,7 @@ export class TouchControls {
   }
 
   _onMove(e) {
-    if (!this.enabled) return;
+    if (!this.enabled || this.suspended) return;
     e.preventDefault();
     const pid = e.pointerId;
     const { x, y } = this._toGame(e);
@@ -222,11 +238,15 @@ export class TouchControls {
     }
   }
 
-  get visible() { return this.enabled && this._hideTimer <= 0; }
+  get visible() { return this.enabled && !this.suspended && this._hideTimer <= 0; }
 
   /* ── Dibujo sobre el canvas del juego ────────────────────────── */
 
-  draw(ctx) {
+  /**
+   * @param {number} charge  progreso de carga del P1 (0-1, <0 si no carga)
+   * @param {number} loops   cargas de Loop disponibles del P1
+   */
+  draw(ctx, charge = -1, loops = 0) {
     if (!this.visible) return;
     const a = this.opacity;
     const sc = this.btnScale;
@@ -273,13 +293,34 @@ export class TouchControls {
       this._arrow(ctx, cx + 30, cy, Math.PI / 2);   // der
     }
 
-    // ── Botón FIRE ──
-    this._drawBtn(ctx, BTN_FIRE_X, BTN_FIRE_Y, BTN_R * sc, this.fireDown,
+    // ── Botón FIRE (+ anillo de progreso del Charge Shot) ──
+    const fr = BTN_R * sc;
+    this._drawBtn(ctx, BTN_FIRE_X, BTN_FIRE_Y, fr, this.fireDown,
       a, '#ff6644', '#ffaa66', 'FIRE');
+    if (charge >= 0) {
+      const full = charge >= 1;
+      ctx.globalAlpha = full ? 1 : 0.9;
+      ctx.strokeStyle = full && Math.floor(performance.now() / 120) % 2 ? '#ffffff' : '#66ddff';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(BTN_FIRE_X, BTN_FIRE_Y, fr + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, charge));
+      ctx.stroke();
+    }
 
-    // ── Botón LOOP ──
-    this._drawBtn(ctx, BTN_LOOP_X, BTN_LOOP_Y, BTN_R * sc * 0.85, this.loopDown,
+    // ── Botón LOOP (+ cargas disponibles) ──
+    const lr = BTN_R * sc * 0.85;
+    this._drawBtn(ctx, BTN_LOOP_X, BTN_LOOP_Y, lr, this.loopDown,
       a, '#44aaff', '#88ccff', 'LOOP');
+    ctx.globalAlpha = Math.min(1, a + 0.3);
+    for (let i = 0; i < loops; i++) {
+      const ang = Math.PI * 0.75 + (i - (loops - 1) / 2) * 0.32;
+      const px = Math.round(BTN_LOOP_X + Math.cos(ang - Math.PI / 4) * (lr + 8));
+      const py = Math.round(BTN_LOOP_Y + Math.sin(ang - Math.PI / 4) * (lr + 8));
+      ctx.fillStyle = '#05080f';
+      ctx.fillRect(px - 4, py - 4, 8, 8);
+      ctx.fillStyle = '#7fc0ff';
+      ctx.fillRect(px - 3, py - 3, 6, 6);
+    }
 
     // ── Botón PAUSA ──
     ctx.globalAlpha = a * 0.5;
@@ -315,12 +356,9 @@ export class TouchControls {
     ctx.globalAlpha = alpha * 0.7;
     ctx.stroke();
     // Texto
-    ctx.globalAlpha = alpha * 0.9;
-    ctx.fillStyle = '#fff';
-    ctx.font = `bold ${Math.round(r * 0.42)}px monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, cx, cy + 1);
+    ctx.globalAlpha = Math.min(1, alpha + 0.3);
+    const s = r >= 30 ? 2 : 1;
+    drawText(ctx, label, cx, cy - textHeight(s) / 2, { scale: s, align: 'center' });
   }
 
   _arrow(ctx, cx, cy, angle) {

@@ -7,36 +7,66 @@ let ctx = null;
 let masterGain = null;
 let sfxGain = null;
 let musicGain = null;
-let _ready = false;
+let noiseBuf = null;
+let _unlocked = false;
+let _settings = { master: 0.8, music: 0.7, sfx: 0.8, musicOn: true, sfxOn: true, muted: false };
+
+const SFX_BASE = 0.6;
+const MUSIC_BASE = 0.3;
 
 function ensureCtx() {
   if (ctx) return true;
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = ctx.createGain();
-    masterGain.gain.value = 1;
     masterGain.connect(ctx.destination);
     sfxGain = ctx.createGain();
-    sfxGain.gain.value = 0.6;
     sfxGain.connect(masterGain);
     musicGain = ctx.createGain();
-    musicGain.gain.value = 0.25;
     musicGain.connect(masterGain);
-    _ready = true;
+    // Un segundo de ruido blanco compartido: cada efecto reproduce un tramo aleatorio
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    _applyGains();
     return true;
   } catch { return false; }
 }
 
-export function initAudio() {
+/**
+ * Crea/reanuda el AudioContext. Debe llamarse DENTRO de un manejador de gesto
+ * del usuario (pointerup, touchend, keydown): iOS Safari solo desbloquea el
+ * audio ahí, no desde requestAnimationFrame. Es idempotente.
+ */
+export function unlock() {
   if (!ensureCtx()) return;
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
+  if (!_unlocked) {
+    _unlocked = true;
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, 1, 22050);
+    src.connect(ctx.destination);
+    src.start(0);
+  }
+  _kickMusic();
 }
 
-export function isReady() { return _ready; }
+function _applyGains() {
+  if (!ctx) return;
+  const s = _settings;
+  masterGain.gain.value = s.muted ? 0 : s.master;
+  sfxGain.gain.value = s.sfxOn ? SFX_BASE * s.sfx : 0;
+  musicGain.gain.value = s.musicOn ? MUSIC_BASE * s.music : 0;
+}
 
-export function setMasterVolume(v) { if (masterGain) masterGain.gain.value = v; }
-export function setSfxVolume(v) { if (sfxGain) sfxGain.gain.value = v; }
-export function setMusicVolume(v) { if (musicGain) musicGain.gain.value = v; }
+/** Aplica los ajustes de volumen (storage.settings). */
+export function applySettings(s) {
+  _settings = s;
+  _applyGains();
+}
+
+function sfxEnabled() { return ctx !== null && _settings.sfxOn && !_settings.muted; }
+function musicEnabled() { return ctx !== null && _settings.musicOn && !_settings.muted; }
 
 function now() { return ctx ? ctx.currentTime : 0; }
 
@@ -54,31 +84,27 @@ function osc(type, freq, start, dur, gainVal, dest) {
   o.stop(start + dur + 0.02);
 }
 
+function noiseSource(start, dur) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  src.start(start, Math.random() * Math.max(0, 1 - dur - 0.03));
+  src.stop(start + dur + 0.02);
+  return src;
+}
+
 function noise(start, dur, gainVal, dest) {
   if (!ctx) return;
-  const len = Math.ceil(ctx.sampleRate * dur);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
+  const src = noiseSource(start, dur);
   const g = ctx.createGain();
   g.gain.setValueAtTime(gainVal, start);
   g.gain.exponentialRampToValueAtTime(0.001, start + dur);
   src.connect(g);
   g.connect(dest || sfxGain);
-  src.start(start);
-  src.stop(start + dur + 0.02);
 }
 
 function filteredNoise(start, dur, gainVal, freq, type = 'lowpass', dest) {
   if (!ctx) return;
-  const len = Math.ceil(ctx.sampleRate * dur);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
+  const src = noiseSource(start, dur);
   const filt = ctx.createBiquadFilter();
   filt.type = type;
   filt.frequency.value = freq;
@@ -88,35 +114,37 @@ function filteredNoise(start, dur, gainVal, freq, type = 'lowpass', dest) {
   src.connect(filt);
   filt.connect(g);
   g.connect(dest || sfxGain);
-  src.start(start);
-  src.stop(start + dur + 0.02);
 }
 
 /* ═══════════════════════ SFX ═══════════════════════ */
 
+let _lastChargeT = 0;
+
 export function sfxShoot() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   noise(t, 0.06, 0.15);
   osc('square', 880, t, 0.05, 0.08);
 }
 
 export function sfxEnemyShoot() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   osc('sawtooth', 320, t, 0.08, 0.06);
   noise(t, 0.04, 0.06);
 }
 
 export function sfxChargeLoop(chargeT, threshold, fullTime) {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
+  if (t - _lastChargeT < 0.07) return;
+  _lastChargeT = t;
   const f = Math.min(1, (chargeT - threshold) / (fullTime - threshold));
   osc('sine', 300 + f * 500, t, 0.08, 0.04 + f * 0.06);
 }
 
 export function sfxChargeRelease(full) {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   osc('sawtooth', full ? 600 : 440, t, 0.15, 0.2);
   osc('sine', full ? 900 : 660, t, 0.1, 0.12);
@@ -124,14 +152,14 @@ export function sfxChargeRelease(full) {
 }
 
 export function sfxHit() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   noise(t, 0.05, 0.12);
   osc('square', 220, t, 0.04, 0.08);
 }
 
 export function sfxExplosionSmall() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   filteredNoise(t, 0.25, 0.25, 600, 'lowpass');
   osc('sine', 120, t, 0.15, 0.15);
@@ -149,7 +177,7 @@ export function sfxExplosionSmall() {
 }
 
 export function sfxExplosionBig() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   filteredNoise(t, 0.5, 0.35, 400, 'lowpass');
   filteredNoise(t + 0.05, 0.3, 0.2, 800, 'lowpass');
@@ -167,7 +195,7 @@ export function sfxExplosionBig() {
 }
 
 export function sfxPlayerHit() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   filteredNoise(t, 0.15, 0.2, 1200, 'lowpass');
   osc('square', 180, t, 0.12, 0.12);
@@ -175,7 +203,7 @@ export function sfxPlayerHit() {
 }
 
 export function sfxPlayerDeath() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   filteredNoise(t, 0.6, 0.35, 500, 'lowpass');
   const o = ctx.createOscillator();
@@ -192,7 +220,7 @@ export function sfxPlayerDeath() {
 }
 
 export function sfxPowerup() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   osc('sine', 523, t, 0.08, 0.15);
   osc('sine', 659, t + 0.06, 0.08, 0.15);
@@ -201,7 +229,7 @@ export function sfxPowerup() {
 }
 
 export function sfxLoop() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   const o = ctx.createOscillator();
   const g = ctx.createGain();
@@ -219,7 +247,7 @@ export function sfxLoop() {
 }
 
 export function sfxLightning() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   filteredNoise(t, 0.08, 0.3, 4000, 'highpass');
   filteredNoise(t + 0.03, 0.4, 0.3, 300, 'lowpass');
@@ -237,7 +265,7 @@ export function sfxLightning() {
 }
 
 export function sfxBossWarning() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   for (let i = 0; i < 3; i++) {
     osc('square', 440, t + i * 0.3, 0.12, 0.12);
@@ -246,7 +274,7 @@ export function sfxBossWarning() {
 }
 
 export function sfxBossDeath() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   for (let i = 0; i < 4; i++) {
     const off = i * 0.15;
@@ -266,7 +294,7 @@ export function sfxBossDeath() {
 }
 
 export function sfxGameOver() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   const notes = [392, 330, 262, 196];
   for (let i = 0; i < notes.length; i++) {
@@ -276,7 +304,7 @@ export function sfxGameOver() {
 }
 
 export function sfxStageClear() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   const notes = [523, 659, 784, 1047];
   for (let i = 0; i < notes.length; i++) {
@@ -285,15 +313,51 @@ export function sfxStageClear() {
 }
 
 export function sfxBossHit() {
-  if (!ctx) return;
+  if (!sfxEnabled()) return;
   const t = now();
   noise(t, 0.06, 0.15);
   osc('square', 150, t, 0.06, 0.1);
 }
 
+/** Alarma de vitalidad baja: doble pitido agudo. */
+export function sfxLowHp() {
+  if (!sfxEnabled()) return;
+  const t = now();
+  osc('square', 988, t, 0.07, 0.06);
+  osc('square', 988, t + 0.12, 0.07, 0.06);
+}
+
+export function sfxMenuMove() {
+  if (!sfxEnabled()) return;
+  const t = now();
+  osc('square', 660, t, 0.04, 0.06);
+}
+
+export function sfxMenuSelect() {
+  if (!sfxEnabled()) return;
+  const t = now();
+  osc('square', 784, t, 0.06, 0.07);
+  osc('square', 1175, t + 0.06, 0.09, 0.07);
+}
+
+export function sfxMenuBack() {
+  if (!sfxEnabled()) return;
+  const t = now();
+  osc('square', 523, t, 0.06, 0.06);
+  osc('square', 349, t + 0.06, 0.08, 0.06);
+}
+
+/** Pitido de la cuenta atrás al reanudar (final = nota más aguda). */
+export function sfxCountdown(final) {
+  if (!sfxEnabled()) return;
+  const t = now();
+  osc('triangle', final ? 1047 : 523, t, final ? 0.25 : 0.12, 0.12);
+}
+
 /* ═══════════════════════ MUSIC ═══════════════════════ */
 
 let _musicPlaying = false;
+let _musicPaused = false;
 let _musicTimer = null;
 let _musicBeat = 0;
 
@@ -310,6 +374,8 @@ const MELODY_NOTES = [
 
 function playMusicBeat() {
   if (!ctx || !_musicPlaying) return;
+  _musicTimer = setTimeout(playMusicBeat, 150);
+  if (!musicEnabled()) { _musicBeat++; return; }
   const t = now();
   const bar = Math.floor(_musicBeat / 8) % BASS_NOTES.length;
   const step = _musicBeat % 8;
@@ -335,15 +401,19 @@ function playMusicBeat() {
   }
 
   _musicBeat++;
-  _musicTimer = setTimeout(playMusicBeat, 150);
+}
+
+/** Arranca el secuenciador si procede. Sin AudioContext (aún no hubo gesto) queda en espera. */
+function _kickMusic() {
+  if (ctx && _musicPlaying && !_musicPaused && _musicTimer === null) playMusicBeat();
 }
 
 export function startMusic() {
   if (_musicPlaying) return;
-  if (!ensureCtx()) return;
   _musicPlaying = true;
+  _musicPaused = false;
   _musicBeat = 0;
-  playMusicBeat();
+  _kickMusic();
 }
 
 export function stopMusic() {
@@ -352,9 +422,11 @@ export function stopMusic() {
 }
 
 export function pauseMusic() {
+  _musicPaused = true;
   if (_musicTimer !== null) { clearTimeout(_musicTimer); _musicTimer = null; }
 }
 
 export function resumeMusic() {
-  if (_musicPlaying && _musicTimer === null) playMusicBeat();
+  _musicPaused = false;
+  _kickMusic();
 }

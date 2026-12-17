@@ -4,6 +4,7 @@
  * image-rendering: pixelated, de modo que los sprites no se deforman.
  */
 import { GAME_W, GAME_H } from './config.js';
+import { drawText } from './ui.js';
 
 export class Renderer {
   /** @param {HTMLCanvasElement} canvas  @param {HTMLElement} host contenedor que define el espacio disponible */
@@ -43,17 +44,8 @@ export class Renderer {
     this.ctx.fillRect(0, 0, GAME_W, GAME_H);
   }
 
-  /** Texto monoespaciado con contorno (provisional; fuente bitmap propia en Fase 7). */
-  text(str, x, y, { size = 12, color = '#fff', align = 'left', outline = '#000' } = {}) {
-    const c = this.ctx;
-    c.font = `bold ${size}px monospace`;
-    c.textAlign = align;
-    c.textBaseline = 'top';
-    c.lineWidth = 3;
-    c.strokeStyle = outline;
-    c.lineJoin = 'round';
-    c.strokeText(str, x, y);
-    c.fillStyle = color;
-    c.fillText(str, x, y);
+  /** Texto con la fuente bitmap. `size` (px aproximados) se ajusta a una escala entera. */
+  text(str, x, y, { size = 12, scale, color = '#fff', align = 'left', outline = '#000' } = {}) {
+    drawText(this.ctx, str, x, y, { scale: scale || Math.max(1, Math.round(size / 8)), color, align, outline });
   }
 }

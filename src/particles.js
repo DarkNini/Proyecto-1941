@@ -5,6 +5,7 @@
  * Se genera un grupo de partículas con spawnExplosion() o spawnHit().
  */
 import { PARTICLE } from './config.js';
+import { drawText } from './ui.js';
 
 function makeParticle() {
   return { x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, size: 2, r: 255, g: 200, b: 50, active: false };
@@ -83,10 +84,7 @@ export class ParticlePool {
       if (p.size < 0) {
         // Puntuación flotante (size es -valor)
         ctx.globalAlpha = Math.min(1, f * 2.5);
-        ctx.fillStyle = `rgb(${p.r},${p.g},${p.b})`;
-        ctx.font = 'bold 11px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(-p.size), Math.round(p.x), Math.round(p.y));
+        drawText(ctx, String(-p.size), p.x, p.y, { color: '#ffff64', align: 'center' });
         continue;
       }
 

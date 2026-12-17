@@ -505,23 +505,6 @@ export class Boss {
       ctx.globalAlpha = 1;
     }
   }
-
-  drawHpBar(ctx) {
-    if (!this.active || this.entering) return;
-    const bw = 200, bh = 8;
-    const bx = (GAME_W - bw) / 2, by = 62;
-    const f = Math.max(0, this.hp / this.maxHp);
-    // Background
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-    // Fill
-    ctx.fillStyle = f > 0.5 ? '#44cc44' : (f > 0.25 ? '#ddaa22' : '#ff3333');
-    ctx.fillRect(bx, by, bw * f, bh);
-    // Border
-    ctx.strokeStyle = '#aaa';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
-  }
 }
 
 /* ════════════════════ Stage Manager ════════════════════ */
@@ -684,7 +667,7 @@ export class StageManager {
       const blink = Math.floor(this.warningT * 4) % 2 === 0;
       if (blink) {
         ctx.globalAlpha = 0.9;
-        r.text('WARNING', GAME_W / 2, GAME_H / 2 - 20, { size: 28, align: 'center', color: '#ff3333' });
+        r.text('WARNING!', GAME_W / 2, GAME_H / 2 - 20, { size: 32, align: 'center', color: '#ff3333' });
         ctx.globalAlpha = 1;
       }
     }
