@@ -1,8 +1,8 @@
 /**
  * Game: bucle principal, pausa, ciclo de vida de jugadores,
- * sistemas de combate (proyectiles, enemigos, colisiones, partículas).
+ * sistemas de combate, power-ups, charge shot, loop/barrel roll.
  */
-import { GAME_W, GAME_H, MAX_DT, PLAYER } from './config.js';
+import { GAME_W, GAME_H, MAX_DT, PLAYER, LOOP, POWERUP } from './config.js';
 import { Background } from './background.js';
 import { Player } from './player.js';
 import { buildPlayerSprites } from './sprites.js';
@@ -10,6 +10,7 @@ import { Lightning } from './lightning.js';
 import { BulletPool } from './projectiles.js';
 import { EnemyPool, WaveSpawner } from './enemy.js';
 import { ParticlePool } from './particles.js';
+import { PowerupPool, randomPuType } from './powerups.js';
 import { resolveCollisions } from './collisions.js';
 
 export class Game {
@@ -44,7 +45,11 @@ export class Game {
     this.enemyBullets = new BulletPool();
     this.enemies = new EnemyPool();
     this.particles = new ParticlePool();
+    this.powerups = new PowerupPool();
     this.spawner = new WaveSpawner(this.enemies);
+
+    // ── Loop flash ──
+    this._loopFlash = 0;
 
     // ── Eventos ──
     document.addEventListener('visibilitychange', () => { if (document.hidden) this._pause(); });
@@ -88,6 +93,7 @@ export class Game {
 
     this.background.update(dt);
     this.spawner.update(dt);
+    if (this._loopFlash > 0) this._loopFlash -= dt;
 
     const input = this.input;
     for (const p of this.players) {
@@ -108,7 +114,13 @@ export class Game {
         bolt.strike(p.homeX, p.homeY);
       }
       if (bolt.update(dt)) p.enter();
+
+      // Detectar inicio de loop para efecto visual
+      const wasLooping = p.loopT > 0;
       p.update(dt, input.getState(p.index), this.playerBullets);
+      if (p.looping && !wasLooping) {
+        this._loopFlash = 0.15;
+      }
     }
 
     // Muerte simultánea
@@ -122,6 +134,7 @@ export class Game {
     this.enemyBullets.update(dt);
     this.enemies.update(dt, this.enemyBullets, this.players);
     this.particles.update(dt);
+    this.powerups.update(dt);
 
     resolveCollisions({
       playerBullets: this.playerBullets,
@@ -129,15 +142,16 @@ export class Game {
       enemies: this.enemies,
       players: this.players,
       particles: this.particles,
+      powerups: this.powerups,
       onEnemyKill: (e) => this._onEnemyKill(e),
       onPlayerHit: (p, dmg) => this._onPlayerHit(p, dmg),
+      onPowerup: (p, type) => this._onPowerup(p, type),
     });
   }
 
   _onEnemyKill(e) {
     this.particles.spawnExplosion(e.x, e.y, e.maxHp >= 3 ? 1.6 : 1);
     this.particles.spawnScore(e.x, e.y - 16, e.score);
-    // Repartir puntuación (al jugador más cercano vivo)
     let best = null, bestD = Infinity;
     for (const p of this.players) {
       if (!p.alive) continue;
@@ -145,12 +159,40 @@ export class Game {
       if (d < bestD) { bestD = d; best = p; }
     }
     if (best) best.score += e.score;
+
+    // Drop power-up
+    if (Math.random() < POWERUP.dropChance) {
+      this.powerups.spawn(randomPuType(), e.x, e.y);
+    }
   }
 
   _onPlayerHit(p, dmg) {
     this.particles.spawnExplosion(p.x, p.y, 0.6);
     const delay = this._hasLivingPartner(p.index) ? PLAYER.respawnDelay : 0;
     p.takeDamage(dmg, delay);
+  }
+
+  _onPowerup(p, type) {
+    this.particles.spawnHit(p.x, p.y);
+    switch (type) {
+      case 'pow':
+        if (p.weaponLevel < 4) p.weaponLevel++;
+        else p.score += 500;
+        this.particles.spawnScore(p.x, p.y - 16, p.weaponLevel < 4 ? 0 : 500);
+        break;
+      case 'bomb':
+        if (p.loopCharges < LOOP.maxCharges) p.loopCharges++;
+        else p.score += 500;
+        break;
+      case 'wing':
+        if (p.hp < p.maxHp) p.hp++;
+        else p.score += 300;
+        break;
+      case 'star':
+        p.score += 1000;
+        this.particles.spawnScore(p.x, p.y - 16, 1000);
+        break;
+    }
   }
 
   _killPlayer(index) {
@@ -173,24 +215,44 @@ export class Game {
   render() {
     const r = this.renderer, ctx = r.ctx;
 
-    // ── Fondo ──
     this.background.drawBack(ctx);
 
     // ── Sombras ──
     for (const p of this.players) p.drawShadow(ctx);
 
-    // ── Entidades (orden de profundidad) ──
+    // ── Entidades ──
     this.enemies.draw(ctx);
+    this.powerups.draw(ctx);
     for (const p of this.players) p.draw(ctx);
     this.playerBullets.draw(ctx);
     this.enemyBullets.draw(ctx);
     this.particles.draw(ctx);
 
-    // ── Nubes (delante de todo) ──
+    // ── Loop flash ──
+    if (this._loopFlash > 0) {
+      ctx.globalAlpha = this._loopFlash * 4;
+      ctx.fillStyle = '#aaddff';
+      ctx.fillRect(0, 0, GAME_W, GAME_H);
+      ctx.globalAlpha = 1;
+    }
+
+    // ── Loop blast radius indicator ──
+    for (const p of this.players) {
+      if (!p.alive || !p.looping) continue;
+      const t = 1 - p.loopT / LOOP.duration;
+      ctx.globalAlpha = 0.12 * (1 - t);
+      ctx.strokeStyle = '#88ccff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, LOOP.blastRadius * (0.3 + 0.7 * t), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     this.background.drawFront(ctx);
     for (const b of this.bolts) b.draw(ctx);
 
-    // ── HUD provisional ──
+    // ── HUD ──
     this._drawHud(ctx, r);
 
     // ── Temporizador / Game Over ──
@@ -208,31 +270,31 @@ export class Game {
       r.text('Esc para reanudar', GAME_W / 2, GAME_H / 2 + 20, { size: 14, align: 'center' });
     }
 
-    // ── Controles táctiles ──
     if (this.touch) this.touch.draw(ctx);
 
     // ── Debug ──
     if (this.debug) {
       r.text(`${this.fps.toFixed(0)} FPS  x${r.scale.toFixed(2)}`, 6, 6, { size: 11, color: '#7dff7d' });
       for (const p of this.players) {
-        r.text(`P${p.index + 1}:${p.state} hp:${p.hp}`, 6, 20 + p.index * 14, { size: 10, color: '#7dff7d' });
+        r.text(`P${p.index + 1}:${p.state} hp:${p.hp} wlv:${p.weaponLevel} lp:${p.loopCharges} ch:${p.chargeT.toFixed(1)}`,
+          6, 20 + p.index * 14, { size: 10, color: '#7dff7d' });
       }
-      r.text(`b:${this.playerBullets.count}/${this.enemyBullets.count} e:${this.enemies.count}`, 6, 48, { size: 10, color: '#7dff7d' });
+      r.text(`b:${this.playerBullets.count}/${this.enemyBullets.count} e:${this.enemies.count} pu:${this.powerups.count}`,
+        6, 48, { size: 10, color: '#7dff7d' });
     }
   }
 
-  /** HUD provisional: puntuación y vitalidad (se reemplaza en Fase 7). */
   _drawHud(ctx, r) {
-    // Puntuación
     for (const p of this.players) {
       if (p.state === 'absent') continue;
-      const lbl = `P${p.index + 1}`;
       const align = p.index === 0 ? 'left' : 'right';
       const x = p.index === 0 ? 10 : GAME_W - 10;
-      r.text(lbl, x, 8, { size: 10, align, color: '#aaa' });
+
+      // Score
+      r.text(`P${p.index + 1}`, x, 8, { size: 10, align, color: '#aaa' });
       r.text(String(p.score).padStart(7, '0'), x, 20, { size: 13, align, color: '#fff' });
 
-      // Vitalidad: bloques segmentados
+      // Vitality bars
       const bx = p.index === 0 ? 10 : GAME_W - 10 - p.maxHp * 11;
       for (let i = 0; i < p.maxHp; i++) {
         const sx = bx + i * 11;
@@ -241,6 +303,20 @@ export class Game {
         ctx.strokeStyle = '#888';
         ctx.lineWidth = 1;
         ctx.strokeRect(sx, 36, 9, 6);
+      }
+
+      // Weapon level indicator
+      const wx = p.index === 0 ? 10 : GAME_W - 10 - 36;
+      r.text(`W${p.weaponLevel}`, wx, 48, { size: 9, color: p.weaponLevel >= 4 ? '#ffdd44' : '#88aacc' });
+
+      // Loop charges
+      const lx = p.index === 0 ? 36 : GAME_W - 46;
+      for (let i = 0; i < p.loopCharges; i++) {
+        ctx.fillStyle = '#4488ff';
+        ctx.fillRect(lx + i * 8, 49, 6, 6);
+        ctx.strokeStyle = '#6699cc';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(lx + i * 8, 49, 6, 6);
       }
     }
   }

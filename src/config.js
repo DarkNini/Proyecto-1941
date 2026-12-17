@@ -41,3 +41,34 @@ export const ENEMY = {
 export const PARTICLE = {
   poolSize: 300,     // partículas de explosión simultáneas
 };
+
+export const CHARGE = {
+  time: 0.8,           // s para carga completa
+  threshold: 0.3,      // s mínimo para disparo cargado
+  bulletW: 10,         // ancho del proyectil cargado
+  bulletH: 24,         // alto
+  dmgPartial: 3,       // daño con carga parcial
+  dmgFull: 5,          // daño con carga completa
+  speed: 440,          // px/s
+  spreadCount: 5,      // balas en carga completa
+  spreadAngle: 0.18,   // radianes entre balas del abanico
+  slowRate: 0.25,      // cadencia durante la carga (factor sobre fireRate)
+};
+
+export const LOOP = {
+  charges: 3,          // cargas iniciales
+  maxCharges: 6,
+  duration: 0.55,      // duración de la voltereta (s)
+  cooldown: 0.3,       // pausa tras la voltereta antes de poder repetir
+  blastRadius: 100,    // radio para limpiar balas enemigas (px)
+  damage: 3,           // daño a enemigos tocados durante el loop
+};
+
+export const POWERUP = {
+  poolSize: 16,
+  speed: 55,           // velocidad de caída (px/s)
+  lifetime: 8,         // segundos antes de desaparecer
+  blinkTime: 2,        // s antes de desaparecer: empieza a parpadear
+  size: 18,            // tamaño visual / colisión (px)
+  dropChance: 0.22,    // probabilidad de que un enemigo suelte un ítem
+};
