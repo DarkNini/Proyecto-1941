@@ -1,37 +1,69 @@
-/** Jugador: movimiento, alabeo visual, animación de hélices y dibujo. */
+/**
+ * Jugador: ciclo de vida (ausente → vivo → muerto → reaparece con rayo),
+ * movimiento, alabeo visual, animación de hélices y dibujo.
+ */
 import { GAME_W, GAME_H, PLAYER } from './config.js';
 import { clamp } from './utils.js';
 
 export class Player {
   /**
    * @param {number} index 0 = P1 (verde), 1 = P2 (marrón)
-   * @param {{frames:HTMLCanvasElement[], shadow:HTMLCanvasElement, width:number, height:number}} sprite
+   * @param {object} sprite sprite del avión (ver sprites.js)
+   * @param {number} homeX posición de entrada
+   * @param {number} homeY
    */
-  constructor(index, sprite, x, y) {
+  constructor(index, sprite, homeX, homeY) {
     this.index = index;
     this.sprite = sprite;
-    this.x = x;
-    this.y = y;
-    this.bank = 0;       // alabeo suavizado en [-1,1]
+    this.homeX = homeX;
+    this.homeY = homeY;
+    this.x = homeX;
+    this.y = homeY;
+    /** 'absent' (nunca entró), 'alive' o 'dead' (esperando reentrada). */
+    this.state = 'absent';
+    this.bank = 0;
     this.propT = 0;
+    this.spawnT = 0;     // tiempo desde la aparición (parpadeo de materialización)
+  }
+
+  get alive() { return this.state === 'alive'; }
+
+  /** Aparece en su posición de inicio (tras el impacto del rayo). */
+  enter() {
+    this.state = 'alive';
+    this.x = this.homeX;
+    this.y = this.homeY;
+    this.bank = 0;
+    this.spawnT = 0;
+  }
+
+  /** Queda fuera de combate (la vitalidad de la Fase 3 llamará a esto). */
+  kill() {
+    if (this.state === 'alive') this.state = 'dead';
   }
 
   /** @param {number} dt  @param {{x:number,y:number}} st estado de entrada */
   update(dt, st) {
-    const half = PLAYER.margin;
-    this.x = clamp(this.x + st.x * PLAYER.speed * dt, half, GAME_W - half);
-    this.y = clamp(this.y + st.y * PLAYER.speed * dt, half, GAME_H - half);
+    if (!this.alive) return;
+    const m = PLAYER.margin;
+    this.x = clamp(this.x + st.x * PLAYER.speed * dt, m, GAME_W - m);
+    this.y = clamp(this.y + st.y * PLAYER.speed * dt, m, GAME_H - m);
     this.bank += (st.x - this.bank) * Math.min(1, PLAYER.bankSmooth * dt);
     this.propT += dt;
+    this.spawnT += dt;
   }
 
   /** Sombra sobre el océano (se dibuja antes que los aviones). */
   drawShadow(ctx) {
+    if (!this.alive) return;
     const s = this.sprite;
     ctx.drawImage(s.shadow, Math.round(this.x - s.width / 2 + 16), Math.round(this.y - s.height / 2 + 22));
   }
 
   draw(ctx) {
+    if (!this.alive) return;
+    // Parpadeo rápido durante la materialización tras el rayo
+    if (this.spawnT < 0.35 && Math.floor(this.spawnT * 24) % 2 === 1) return;
     const s = this.sprite;
     const img = s.frames[Math.floor(this.propT * PLAYER.propFps) % s.frames.length];
     // Alabeo: estrecha el sprite en pasos pares para mantener el pixel art nítido

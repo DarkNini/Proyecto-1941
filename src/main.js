@@ -13,6 +13,9 @@ const game = new Game({
   input: new Input(),
   players: params.get('players') === '2' ? 2 : 1,   // provisional hasta el menú (Fase 7)
   debug: params.has('debug'),
+  // Sin ratón/teclado (móvil, tablet): solo P1. ?touch=1 fuerza este modo para pruebas.
+  touchOnly: params.has('touch') ||
+    (matchMedia('(any-pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches),
 });
 game.start();
 

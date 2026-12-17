@@ -15,6 +15,9 @@ const KEYMAP = [
 ];
 
 // Teclas del juego cuyo comportamiento por defecto del navegador se bloquea
+// Todas las teclas de cada jugador (para detectar "entrada" con cualquier pulsación)
+const ALL_CODES = KEYMAP.map((m) => Object.values(m).flat());
+
 const BLOCKED = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'Enter', 'NumpadEnter', 'Numpad0', 'NumpadDecimal', 'Escape', 'F3']);
 
@@ -44,6 +47,12 @@ export class Input {
 
   /** true si la tecla se pulsó desde el último fotograma (flanco). */
   wasPressed(code) { return this.pressedNow.has(code); }
+
+  /** true si el jugador i pulsó (flanco) cualquiera de sus teclas: entrar / reaparecer. */
+  anyPressed(i) {
+    for (const c of ALL_CODES[i]) if (this.pressedNow.has(c)) return true;
+    return false;
+  }
 
   /** Llamar al final de cada fotograma. */
   endFrame() { if (this.pressedNow.size) this.pressedNow.clear(); }
