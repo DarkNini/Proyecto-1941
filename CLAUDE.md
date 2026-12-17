@@ -38,13 +38,17 @@ el arte es procedural y todo el sonido se sintetiza.
 | `background.js` | Océano (tile sin costuras), destellos, islas, nubes con paralaje y sombras. |
 | `input.js` | Entrada unificada: teclado P1/P2 + táctil (P1). Flancos, estado continuo. |
 | `touchControls.js` | Joystick virtual flotante + botones FIRE, LOOP, PAUSE. Pointer Events + capture. |
-| `player.js` | Ciclo de vida (absent/alive/dead/gone), movimiento, alabeo, hélices, respawn timer. |
+| `player.js` | Ciclo de vida, vitalidad segmentada, invulnerabilidad, disparo dual, humo con HP bajo. |
 | `lightning.js` | Rayo de entrada/reaparición de jugador (procedural, reutilizable). |
-| `game.js` | Bucle rAF con dt acotado, pausa, Game Over, update/render, integra táctil. |
+| `projectiles.js` | Pool de balas (jugador y enemigos) con drawImage y halo. |
+| `enemy.js` | Pool de enemigos + sprites procedurales + WaveSpawner (oleadas progresivas). |
+| `particles.js` | Pool de partículas: explosiones, chispas de impacto, puntuación flotante. |
+| `collisions.js` | AABB: balas-jugador vs enemigos, balas-enemigo vs jugadores, cuerpo vs jugadores. |
+| `game.js` | Bucle rAF, pausa, Game Over, combate, HUD provisional, integra todos los sistemas. |
 | `main.js` | Arranque, detección de touchOnly, cableado. |
 
-Pendientes por fase: enemy, boss, projectiles, particles, collisions, powerups,
-audio, hud, menu, storage, ui; `manifest.json`, `service-worker.js` e iconos (Fase 8).
+Pendientes por fase: boss, powerups, audio, hud, menu, storage, ui;
+`manifest.json`, `service-worker.js` e iconos (Fase 8).
 
 ## Reglas del proyecto
 - Resolución interna fija 480x640; solo cambia el tamaño CSS. `image-rendering: pixelated`.
