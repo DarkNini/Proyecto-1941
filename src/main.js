@@ -24,6 +24,7 @@ const touchOnly = params.has('touch') ||
 const touch = new TouchControls(canvas, renderer);
 touch.enabled = touchOnly;
 input.setTouch(touch);
+input.firstPadPlayer = touchOnly ? 1 : 0;     // en móvil el primer mando es el jugador 2
 
 // El AudioContext solo puede crearse/reanudarse dentro de un gesto del usuario
 // (obligatorio en iOS/Android). Se mantiene escuchando por si el sistema lo suspende.

@@ -11,12 +11,14 @@ import * as audio from './audio.js';
 import { store, NAME_CHARS } from './storage.js';
 import { drawText, drawPanel, buildLogo } from './ui.js';
 import { installMode, promptInstall } from './pwa.js';
+import { PAD_CODES } from './input.js';
 
+const pads = (sig) => PAD_CODES.map((c) => c[sig]);
 const KEYS = {
-  up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
-  ok: ['Enter', 'NumpadEnter', 'Space', 'Numpad0'],
-  back: ['Escape', 'Backspace'],
+  up: ['ArrowUp', 'KeyW', ...pads('Up')], down: ['ArrowDown', 'KeyS', ...pads('Down')],
+  left: ['ArrowLeft', 'KeyA', ...pads('Left')], right: ['ArrowRight', 'KeyD', ...pads('Right')],
+  ok: ['Enter', 'NumpadEnter', 'Space', 'Numpad0', ...pads('A'), ...pads('Start')],
+  back: ['Escape', 'Backspace', ...pads('B')],
 };
 const NOT_START = new Set(['F3', 'KeyM']);
 
@@ -256,7 +258,7 @@ function mainMenu(menu) {
     logo: true, y: 196, w: 320,
     items: [
       { label: '1 JUGADOR', kind: 'action', run: () => g.startRun(1) },
-      { label: '2 JUGADORES', kind: 'action', run: () => g.startRun(2), hidden: () => g.touchOnly },
+      { label: '2 JUGADORES', kind: 'action', run: () => g.startRun(2), hidden: () => !g.canJoin(1) },
       { label: 'RÉCORDS', kind: 'action', run: () => menu.push(recordsScreen(menu, false)) },
       { label: 'CONTROLES', kind: 'action', run: () => menu.push(controlsScreen(menu)) },
       { label: 'OPCIONES', kind: 'action', run: () => menu.push(optionsScreen(menu)) },
@@ -327,11 +329,13 @@ const CONTROLS_KB = [
   ['JUGADOR 1'], ['MOVER', 'W A S D'], ['DISPARO', 'ESPACIO'], ['CARGA', 'MANTÉN Y SUELTA'], ['LOOP', 'SHIFT IZQ.'],
   ['JUGADOR 2'], ['MOVER', 'FLECHAS'], ['DISPARO', 'ENTER / NUM 0'], ['LOOP', 'SHIFT DER. / NUM .'],
   ['GENERAL'], ['PAUSA', 'ESC'], ['SONIDO', 'M'],
+  ['MANDO (1 → 1P, 2 → 2P)'], ['MOVER', 'STICK / CRUCETA'], ['DISPARO', 'A / X / RT'], ['LOOP', 'B / Y / LT'],
 ];
 const CONTROLS_TOUCH = [
   ['PANTALLA TÁCTIL'], ['MOVER', 'JOYSTICK IZQ.'], ['DISPARO', 'BOTÓN FIRE'], ['CARGA', 'MANTÉN FIRE'],
   ['LOOP', 'BOTÓN LOOP'], ['PAUSA', 'BOTÓN II'],
-  ['CONSEJO'], ['', 'EL LOOP TE VUELVE'], ['', 'INVULNERABLE Y'], ['', 'BORRA LAS BALAS'],
+  ['MANDO = JUGADOR 2'], ['MOVER', 'STICK / CRUCETA'], ['DISPARO', 'A / X / RT'], ['LOOP', 'B / Y / LT'],
+  ['PAUSA', 'START'],
 ];
 const CTRL_LINE = 19;
 

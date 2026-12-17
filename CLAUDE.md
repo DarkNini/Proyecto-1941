@@ -31,6 +31,15 @@ Título (logo, PRESS START, HI-SCORE; a los 12 s alterna con la tabla de récord
 - P1 solo y muere → Game Over inmediato. Ambos muertos → Game Over.
 - En dispositivos solo táctiles (`any-pointer: fine` ausente) **solo existe el P1**.
 
+## Mandos (Gamepad API, Fase 9)
+- Mapeo estándar: stick izq./cruceta mover, A/X/RT disparo (mantener = carga), B/Y/LT Loop, Start pausa.
+  En menús: dirección, A aceptar, B volver.
+- Asignación: mando 1 → P1, mando 2 → P2. En **solo táctil** el mando 1 es el **P2** (el P1 usa la
+  pantalla) y entonces aparece "2 JUGADORES". Zona muerta radial 0,25.
+- `input.pollGamepads()` al inicio de cada fotograma publica los flancos como códigos virtuales
+  (`Pad1A`, `Pad2Up`…) en `pressedNow`; menús, drop-in y pausa los usan como teclas.
+- Desconectar un mando en plena partida pausa el juego.
+
 ## Controles táctiles
 - **Joystick virtual flotante**: toca la mitad izquierda inferior para anclar la base; arrastra para mover. Proporcional con zona muerta.
 - **FIRE** (mantener = Charge Shot, anillo de progreso alrededor del botón), **LOOP** (muestra las cargas), **PAUSE** arriba-derecha.
@@ -72,7 +81,7 @@ estadísticas (partidas, derribos, jefes, mejor stage, tiempo). Los datos leído
 | `ui.js` | Fuente bitmap 5x7 procedural (atlas por color, acentos ÁÉÍÓÚÑ ¡¿), paneles, logotipo, `PointerUI` (toque/ratón en menús). |
 | `sprites.js` | Fábrica de pixel art procedural: rejilla → contorno automático → escala PX. |
 | `background.js` | Océano (tile sin costuras), destellos, islas, nubes con paralaje y sombras. |
-| `input.js` | Entrada unificada: teclado P1/P2 + táctil (P1). Flancos, estado continuo. |
+| `input.js` | Entrada unificada: teclado P1/P2 + táctil (P1) + mandos. Flancos, estado continuo. |
 | `touchControls.js` | Joystick virtual flotante + botones FIRE, LOOP, PAUSE. Pointer Events + capture. |
 | `player.js` | Ciclo de vida, vitalidad, disparo (normal + carga), niveles de arma, loop/barrel roll. |
 | `lightning.js` | Rayo de entrada/reaparición de jugador (procedural, reutilizable). |
@@ -101,6 +110,22 @@ Raíz: `manifest.json`, `service-worker.js`, `assets/icons/` (generados por `too
 - Evitar `preventDefault` en atajos con Ctrl/Meta/Alt.
 - Los únicos archivos de imagen son los iconos de la PWA, generados por código (`tools/gen-icons.mjs`).
 
+## Pruebas (tests/e2e.mjs, herramienta de desarrollo)
+```
+npm i -D playwright && npx playwright install chromium   # una vez
+node tests/e2e.mjs                    # todas las suites
+node tests/e2e.mjs teclado tactil     # solo algunas
+```
+Variables: `PLAYWRIGHT` (ruta del módulo), `BROWSER` (chromium|firefox|webkit), `E2E_OUT` (capturas), `E2E_PORT`.
+Levanta su propio servidor (y lo apaga para la prueba sin conexión). Suites: `carga`, `resoluciones`
+(12 tamaños de 320x568 a 3440x1440), `teclado`, `tactil` (multitáctil real por CDP), `mando` (Gamepad
+simulado), `partida` (stage completo con bot → jefe → récord persistido + memoria), `almacenamiento`,
+`audio`, `offline`, `rendimiento`. Con CDP, `touchEnd` levanta exactamente los puntos indicados.
+
+Pendiente en dispositivos reales (no automatizable aquí): Safari iOS/iPadOS (audio tras el toque,
+"Añadir a inicio", zona segura del notch), Android Chrome (instalación, Wake Lock, rendimiento real),
+Firefox de escritorio y un mando físico.
+
 ## Rendimiento medido (Chromium, CPU x4 simulando Android de gama media, stage 7, 2 jugadores)
 update ≈ 0,3 ms, render ≈ 2,7 ms de media (máx. 7 ms) sobre 16,7 ms → 60 FPS sin fotogramas lentos.
 
@@ -116,5 +141,7 @@ update ≈ 0,3 ms, render ≈ 2,7 ms de media (máx. 7 ms) sobre 16,7 ms → 60 
   se pide girar el móvil. No hay distribución horizontal dedicada.
 - Wake Lock solo existe en navegadores recientes (Chrome/Android, Safari 16.4+); sin él no pasa nada.
 - iOS no tiene diálogo de instalación ni `beforeinstallprompt`: solo instrucciones.
-- Solo probado en Chromium (Playwright, también con emulación táctil). Firefox, Safari/iOS y Android real pendientes de Fase 9.
-- Gamepad pendiente.
+- Pruebas automatizadas solo en Chromium (Playwright, con emulación táctil y de móvil); los mandos se
+  probaron simulando la Gamepad API. Firefox, WebKit/Safari y dispositivos reales: ver "Pruebas".
+- En móviles pequeños (≤ 390 px de ancho) los textos secundarios a escala 1 ("1P", "HI-SCORE", ayudas
+  de menú) miden ~5-6 px CSS; puntuaciones, vitalidad y menús (escala 2) miden 9-12 px.

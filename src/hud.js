@@ -69,7 +69,8 @@ export class Hud {
       if (game.state !== 'play' || !game.canJoin(p.index) || game.bolts[p.index].active) return;
       if (this._blink) {
         drawText(ctx, `${p.index + 1}P PULSA`, ax, 8, { color: col, align });
-        drawText(ctx, p.index === 0 ? 'ESPACIO' : 'ENTER', ax, 20, { scale: 2, color: '#ffffff', align });
+        const key = game.input.pads[p.index] ? 'BOTÓN A' : p.index === 0 ? 'ESPACIO' : 'ENTER';
+        drawText(ctx, key, ax, 20, { scale: 2, color: '#ffffff', align });
       }
       return;
     }

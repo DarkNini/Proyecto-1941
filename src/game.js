@@ -57,6 +57,8 @@ export class Game {
 
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     window.addEventListener('pagehide', () => this.pause());
+    window.addEventListener('gamepadconnected', () => this.hud.toast('MANDO CONECTADO', 2));
+    window.addEventListener('gamepaddisconnected', () => { this.hud.toast('MANDO DESCONECTADO', 2); this.pause(); });
 
     // Móvil girado a horizontal: el área 3:4 queda pequeña → pausa y aviso
     this.landscape = false;
@@ -71,7 +73,8 @@ export class Game {
     this._ms = { update: 0, render: 0 };
   }
 
-  canJoin(i) { return i === 0 || !this.touchOnly; }
+  /** El P2 existe en PC, o en solo táctil si hay un mando asignado a él. */
+  canJoin(i) { return i === 0 || !this.touchOnly || !!this.input.pads[1]; }
 
   _hasLivingPartner(deadIndex) {
     return this.players.some((p, i) => i !== deadIndex && p.alive);
@@ -190,6 +193,7 @@ export class Game {
     if (raw > 0) this.fps += (1 / raw - this.fps) * 0.05;
 
     const input = this.input;
+    input.pollGamepads();
     const combat = this.state === 'play' && !this.menu.isOpen;
     if (this.touch) {
       this.touch.setSuspended(!combat);
@@ -204,7 +208,7 @@ export class Game {
     this.hud.update(dt);
 
     if (combat) {
-      if (input.wasPressed('Escape')) this.pause();
+      if (input.pausePressed()) this.pause();
       else {
         if (this.debug) {
           if (input.wasPressed('Digit1')) this._killPlayer(0);
