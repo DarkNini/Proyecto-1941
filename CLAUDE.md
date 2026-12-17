@@ -8,7 +8,7 @@ el arte es procedural y todo el sonido se sintetiza.
 - Servir en local (los módulos ES **no funcionan con file://**):
   `python3 -m http.server 8765` en la raíz y abrir `http://localhost:8765/`.
 - Parámetros provisionales de URL: `?players=2` (modo 2P), `?debug` (FPS, expone `window.__game`).
-- Teclas de depuración: `F3` alterna el overlay de FPS; con `?debug`, `1`/`2` derriban a P1/P2.
+- Teclas de depuración: `F3` alterna el overlay de FPS; con `?debug`, `1`/`2` derriban a P1/P2. `M` silencia/restaura el audio.
 - `?touch=1` simula un dispositivo solo táctil (P2 deshabilitado, controles táctiles visibles).
 
 ## Mecánica de entrada (drop-in)
@@ -45,10 +45,11 @@ el arte es procedural y todo el sonido se sintetiza.
 | `particles.js` | Pool de partículas: explosiones, chispas de impacto, puntuación flotante. |
 | `powerups.js` | Pool de power-ups (POW, BOMB, WING, STAR) con sprites procedurales y drop aleatorio. |
 | `collisions.js` | AABB: balas vs enemigos/boss/jugadores, cuerpo, loop blast, recogida de power-ups. |
+| `audio.js` | Web Audio API: SFX sintetizados (disparo, explosión, power-up, boss, rayo) + música procedural. |
 | `game.js` | Bucle rAF, pausa, Game Over, combate, HUD provisional, integra todos los sistemas. |
 | `main.js` | Arranque, detección de touchOnly, cableado. |
 
-Pendientes por fase: audio, hud, menu, storage, ui;
+Pendientes por fase: hud, menu, storage, ui;
 `manifest.json`, `service-worker.js` e iconos (Fase 8).
 
 ## Reglas del proyecto

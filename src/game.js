@@ -3,7 +3,7 @@
  * sistemas de combate, power-ups, charge shot, loop/barrel roll,
  * boss, stage progression.
  */
-import { GAME_W, GAME_H, MAX_DT, PLAYER, LOOP, POWERUP } from './config.js';
+import { GAME_W, GAME_H, MAX_DT, PLAYER, LOOP, POWERUP, CHARGE } from './config.js';
 import { Background } from './background.js';
 import { Player } from './player.js';
 import { buildPlayerSprites } from './sprites.js';
@@ -13,6 +13,7 @@ import { EnemyPool, Boss, StageManager } from './enemy.js';
 import { ParticlePool } from './particles.js';
 import { PowerupPool, randomPuType } from './powerups.js';
 import { resolveCollisions } from './collisions.js';
+import * as audio from './audio.js';
 
 export class Game {
   constructor({ renderer, input, touch = null, players = 1, debug = false, touchOnly = false }) {
@@ -53,6 +54,11 @@ export class Game {
     // ── Loop flash ──
     this._loopFlash = 0;
 
+    // ── Audio ──
+    this._audioStarted = false;
+    this._muted = false;
+    this._shootTimers = [0, 0];
+
     // ── Eventos ──
     document.addEventListener('visibilitychange', () => { if (document.hidden) this._pause(); });
     window.addEventListener('pagehide', () => this._pause());
@@ -78,7 +84,21 @@ export class Game {
 
     const input = this.input;
     if (this.touch) this.touch.update(dt);
-    if (input.wasPressed('Escape')) this.paused = !this.paused;
+
+    if (!this._audioStarted && (input.anyActivity() || (this.touch && this.touch.anyActive()))) {
+      audio.initAudio();
+      audio.startMusic();
+      this._audioStarted = true;
+    }
+
+    if (input.wasPressed('Escape')) {
+      this.paused = !this.paused;
+      if (this.paused) audio.pauseMusic(); else audio.resumeMusic();
+    }
+    if (input.wasPressed('KeyM')) {
+      this._muted = !this._muted;
+      audio.setMasterVolume(this._muted ? 0 : 1);
+    }
     if (input.wasPressed('F3')) this.debug = !this.debug;
     if (this.debug) {
       if (input.wasPressed('Digit1')) this._killPlayer(0);
@@ -94,7 +114,12 @@ export class Game {
     if (this.gameOver) { this.gameOverT += dt; this.background.update(dt); return; }
 
     this.background.update(dt);
+    const prevStageState = this.stage.state;
     this.stage.update(dt);
+    if (this.stage.state !== prevStageState) {
+      if (this.stage.state === 'preBoss') audio.sfxBossWarning();
+      if (this.stage.state === 'clear') audio.sfxStageClear();
+    }
     this.boss.update(dt, this.enemyBullets, this.players);
     if (this._loopFlash > 0) this._loopFlash -= dt;
 
@@ -107,6 +132,7 @@ export class Game {
           if (p.deadTimer > 0) { p.deadTimer -= dt; if (p.deadTimer < 0) p.deadTimer = 0; }
           if (p.canRespawn && !bolt.active && this.canJoin(p.index) && input.anyPressed(p.index)) {
             bolt.strike(p.homeX, p.homeY);
+            audio.sfxLightning();
           }
         } else {
           this._triggerGameOver();
@@ -114,13 +140,30 @@ export class Game {
       }
       if (p.state === 'absent' && !bolt.active && this.canJoin(p.index) && input.anyPressed(p.index)) {
         bolt.strike(p.homeX, p.homeY);
+        audio.sfxLightning();
       }
       if (bolt.update(dt)) p.enter();
 
       const wasLooping = p.loopT > 0;
+      const prevBullets = this.playerBullets.count;
+      const wasCharging = p.charging;
       p.update(dt, input.getState(p.index), this.playerBullets);
       if (p.looping && !wasLooping) {
         this._loopFlash = 0.15;
+        audio.sfxLoop();
+      }
+      if (this.playerBullets.count > prevBullets && !p.charging) {
+        this._shootTimers[p.index] -= dt;
+        if (this._shootTimers[p.index] <= 0) {
+          audio.sfxShoot();
+          this._shootTimers[p.index] = 0.09;
+        }
+      }
+      if (wasCharging && !p.charging) {
+        audio.sfxChargeRelease(p._lastChargeFull);
+      }
+      if (p.charging) {
+        audio.sfxChargeLoop(p.chargeT, CHARGE.threshold, CHARGE.time);
       }
     }
 
@@ -132,7 +175,9 @@ export class Game {
     // ── Sistemas de combate ──
     this.playerBullets.update(dt);
     this.enemyBullets.update(dt);
+    const prevEnemyB = this.enemyBullets.count;
     this.enemies.update(dt, this.enemyBullets, this.players);
+    if (this.enemyBullets.count > prevEnemyB) audio.sfxEnemyShoot();
     this.particles.update(dt);
     this.powerups.update(dt);
 
@@ -154,6 +199,7 @@ export class Game {
   _onEnemyKill(e) {
     this.particles.spawnExplosion(e.x, e.y, e.maxHp >= 3 ? 1.6 : 1);
     this.particles.spawnScore(e.x, e.y - 16, e.score);
+    if (e.maxHp >= 3) audio.sfxExplosionBig(); else audio.sfxExplosionSmall();
     let best = null, bestD = Infinity;
     for (const p of this.players) {
       if (!p.alive) continue;
@@ -169,7 +215,7 @@ export class Game {
 
   _onBossKill() {
     const b = this.boss;
-    // Multiple explosions for boss death
+    audio.sfxBossDeath();
     for (let i = 0; i < 6; i++) {
       const ox = (Math.random() - 0.5) * 60;
       const oy = (Math.random() - 0.5) * 40;
@@ -192,11 +238,18 @@ export class Game {
   _onPlayerHit(p, dmg) {
     this.particles.spawnExplosion(p.x, p.y, 0.6);
     const delay = this._hasLivingPartner(p.index) ? PLAYER.respawnDelay : 0;
+    const wasDead = !p.alive;
     p.takeDamage(dmg, delay);
+    if (!wasDead && !p.alive) {
+      audio.sfxPlayerDeath();
+    } else if (!wasDead) {
+      audio.sfxPlayerHit();
+    }
   }
 
   _onPowerup(p, type) {
     this.particles.spawnHit(p.x, p.y);
+    audio.sfxPowerup();
     switch (type) {
       case 'pow':
         if (p.weaponLevel < 4) p.weaponLevel++;
@@ -231,6 +284,8 @@ export class Game {
     this.gameOver = true;
     this.gameOverT = 0;
     for (const p of this.players) if (p.state === 'dead') p.state = 'gone';
+    audio.stopMusic();
+    audio.sfxGameOver();
   }
 
   /* ═══════════════════════ RENDER ═══════════════════════ */

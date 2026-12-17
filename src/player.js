@@ -39,6 +39,7 @@ export class Player {
     this.chargeT = 0;         // tiempo acumulado de carga
     this.charging = false;     // está cargando actualmente
     this._wasFiring = false;   // fire en el fotograma anterior
+    this._lastChargeFull = false;
 
     // ── Loop / Barrel Roll ──
     this.loopCharges = LOOP.charges;
@@ -182,6 +183,7 @@ export class Player {
 
   _fireCharged(bullets) {
     const full = this.chargeT >= CHARGE.time;
+    this._lastChargeFull = full;
     const dmg = full ? CHARGE.dmgFull : CHARGE.dmgPartial;
     const count = full ? CHARGE.spreadCount : 3;
     const opts = { w: CHARGE.bulletW, h: CHARGE.bulletH, dmg, color: '#66ddff', glow: '#aaeeff' };

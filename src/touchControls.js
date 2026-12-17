@@ -65,6 +65,7 @@ export class TouchControls {
 
     /* ── Estado de los botones ── */
     this._firePid = -1;
+    this._hadActivity = false;
     this.fireDown = false;
     this._fireJustPressed = false;
 
@@ -207,6 +208,10 @@ export class TouchControls {
   /** true si se tocó cualquier botón o joystick este fotograma (para "anyPressed"/respawn). */
   consumeAnyPress() {
     return this._fireJustPressed || this._loopJustPressed || this._stickPid >= 0;
+  }
+
+  anyActive() {
+    return this.fireDown || this.loopDown || this._stickPid >= 0;
   }
 
   /** Llamar una vez por fotograma para gestionar el auto-ocultado por teclado. */

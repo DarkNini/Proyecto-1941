@@ -5,6 +5,7 @@
  * cuerpo enemigo vs jugadores, power-ups, loop blast.
  */
 import { LOOP, POWERUP } from './config.js';
+import { sfxHit, sfxBossHit } from './audio.js';
 
 function overlap(ax, ay, aw, ah, bx, by, bw, bh) {
   return Math.abs(ax - bx) < (aw + bw) / 2 &&
@@ -24,6 +25,7 @@ export function resolveCollisions({
         overlap(b.x, b.y, b.w, b.h, boss.x, boss.y, boss.hitW, boss.hitH)) {
       playerBullets.kill(b);
       particles.spawnHit(b.x, b.y);
+      sfxBossHit();
       if (boss.hit(b.dmg)) onBossKill();
       hit = true;
     }
@@ -33,6 +35,7 @@ export function resolveCollisions({
         if (overlap(b.x, b.y, b.w, b.h, e.x, e.y, e.hitW, e.hitH)) {
           playerBullets.kill(b);
           particles.spawnHit(b.x, b.y);
+          sfxHit();
           if (enemies.hit(e, b.dmg)) onEnemyKill(e);
           break;
         }

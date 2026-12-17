@@ -21,7 +21,7 @@ const ALL_CODES = KEYMAP.map((m) => Object.values(m).flat());
 
 // Teclas del juego cuyo comportamiento por defecto del navegador se bloquea
 const BLOCKED = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'Enter', 'NumpadEnter', 'Numpad0', 'NumpadDecimal', 'Escape', 'F3']);
+  'Enter', 'NumpadEnter', 'Numpad0', 'NumpadDecimal', 'Escape', 'F3', 'KeyM']);
 
 export class Input {
   constructor(target = window) {
@@ -52,6 +52,8 @@ export class Input {
   }
 
   releaseAll() { this.down.clear(); this.pressedNow.clear(); }
+
+  anyActivity() { return this.down.size > 0 || this.pressedNow.size > 0; }
 
   /** true si la tecla se pulsó desde el último fotograma (flanco). */
   wasPressed(code) {
