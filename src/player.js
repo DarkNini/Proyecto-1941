@@ -144,6 +144,12 @@ export class Player {
       this._fireCharged(bullets);
     }
 
+    // Disparo automático (mando a distancia): dispara sin mantener el botón; mantenerlo sigue cargando
+    if (st.autofire && !fireNow && !this.looping && this.fireTimer <= 0 && bullets) {
+      this.fireTimer = PLAYER.fireRate;
+      this._fireNormal(bullets);
+    }
+
     if (!fireNow) {
       this.chargeT = 0;
       this.charging = false;

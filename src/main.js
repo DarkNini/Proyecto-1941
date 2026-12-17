@@ -1,6 +1,6 @@
 /** Punto de entrada: crea renderer, entrada, controles táctiles y juego, y arranca el bucle. */
 import { Renderer } from './renderer.js';
-import { Input } from './input.js';
+import { Input, detectTV } from './input.js';
 import { TouchControls } from './touchControls.js';
 import { PointerUI } from './ui.js';
 import { Game } from './game.js';
@@ -32,7 +32,7 @@ for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
   window.addEventListener(ev, unlock, { capture: true, passive: true });
 }
 
-const game = new Game({ renderer, input, pointer, touch, debug: params.has('debug'), touchOnly });
+const game = new Game({ renderer, input, pointer, touch, debug: params.has('debug'), touchOnly, tv: detectTV() });
 game.start();
 
 // PWA: caché sin conexión. ?nosw desactiva el Service Worker y borra sus cachés (depuración).

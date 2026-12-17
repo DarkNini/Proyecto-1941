@@ -1,5 +1,5 @@
 /**
- * Pruebas finales automatizadas de TALON SQUADRON (Fase 9).
+ * Pruebas finales automatizadas de 1941 (Fase 9).
  * Herramienta de desarrollo: el juego no depende de ella.
  *
  *   npm i -D playwright && npx playwright install chromium     (una vez)
@@ -86,6 +86,7 @@ async function selectItem(page, label) {
   if (idx < 0) throw new Error(`"${label}" no está en el menú: ${items}`);
   const sel = await G(page, () => window.__game.menu.top.sel);
   for (let i = sel; i < idx; i++) await press(page, 'ArrowDown');
+  for (let i = sel; i > idx; i--) await press(page, 'ArrowUp');
   await press(page, 'Enter', 250);
 }
 const toClient = (page, x, y) => G(page, ([x, y]) => {
@@ -372,6 +373,73 @@ const SUITES = {
     }
   },
 
+  async tv() {
+    // Xiaomi Mi TV (Google TV / Android TV): user agent típico de su navegador
+    const UA = 'Mozilla/5.0 (Linux; Android 11; MiTV-AFKR0 Build/RTT2.220118.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Safari/537.36';
+    const { ctx, page, errors } = await open({ viewport: { width: 960, height: 540 }, userAgent: UA }, '/?debug');
+    const g = (fn, a) => G(page, fn, a);
+    check('detecta la TV y activa el modo mando a distancia', await g(() => window.__game.remoteMode && window.__game.input.remote));
+    await press(page, 'Escape', 200);
+    check('Atrás en el título no empieza la partida', await top(page) === 'TitleScreen');
+    await press(page, 'Enter', 250);
+    check('OK abre el menú; sin "2 JUGADORES" (el P2 necesita mando)', await top(page) === 'MAIN' && !(await labels(page)).includes('2 JUGADORES'));
+    await selectItem(page, 'OPCIONES');
+    const opt = await g(() => window.__game.menu.top.visible().find((i) => i.label === 'MANDO A DISTANCIA'));
+    check('Opciones muestra "MANDO A DISTANCIA: SÍ"', !!opt && await g(() => window.__game.menu.top.visible().find((i) => i.label === 'MANDO A DISTANCIA').get()));
+    await press(page, 'Escape', 200);
+    await selectItem(page, '1 JUGADOR');
+    await sleep(800);
+    await g(() => { window.__game.players[0].invuln = 1e9; });
+    const b0 = await g(() => window.__game.playerBullets.count);
+    check('disparo automático sin pulsar nada', b0 > 0, `${b0} balas`);
+    check('aviso de controles al empezar', /LOOP/.test(await g(() => window.__game.hud.toastText)));
+
+    const x0 = await g(() => window.__game.players[0].x);
+    await page.keyboard.down('ArrowRight'); await sleep(400); await page.keyboard.up('ArrowRight');
+    await press(page, 'ArrowUp', 600);
+    const s = await g(() => ({ x: window.__game.players[0].x, p2: window.__game.players[1].state }));
+    check('la cruceta mueve al 1P y no hace entrar al 2P', s.x > x0 + 40 && s.p2 === 'absent', `x ${x0.toFixed(0)}→${s.x.toFixed(0)}, 2P ${s.p2}`);
+
+    await page.keyboard.down('Enter'); await sleep(1000);
+    const ch = await g(() => window.__game.players[0].charging);
+    await page.keyboard.up('Enter'); await sleep(30);
+    const charged = await g(() => window.__game.playerBullets.pool.filter((b) => b.active && b.w >= 10).length);
+    check('mantener OK carga y soltar dispara el Charge Shot', ch && charged >= 3, `${charged} proyectiles cargados`);
+
+    await sleep(400);
+    const l0 = await g(() => window.__game.players[0].loopCharges);
+    // Autorrepetición (pulsaciones instantáneas cada 50 ms): no debe hacer Loop
+    await g(async () => {
+      const ev = (t) => window.dispatchEvent(new KeyboardEvent(t, { code: 'Enter', key: 'Enter' }));
+      for (let i = 0; i < 6; i++) { ev('keydown'); ev('keyup'); await new Promise((r) => setTimeout(r, 50)); }
+    });
+    await sleep(100);
+    check('la autorrepetición de OK no provoca Loops', await g(() => window.__game.players[0].loopCharges) === l0);
+    await page.keyboard.down('Enter'); await sleep(90); await page.keyboard.up('Enter');
+    await sleep(140);
+    await page.keyboard.down('Enter'); await sleep(40);
+    const lp = await g(() => [window.__game.players[0].looping, window.__game.players[0].loopCharges]);
+    await page.keyboard.up('Enter');
+    check('OK dos veces hace el Loop', lp[0] && lp[1] === l0 - 1, `cargas ${l0}→${lp[1]}`);
+
+    await sleep(700);
+    await g(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'GoBack', code: '' })));
+    await sleep(150);
+    check('tecla Atrás del mando (GoBack) pausa', await top(page) === 'PAUSA');
+    await press(page, 'Enter', 150);
+    await sleep(2000);
+    await g(() => history.back());
+    await sleep(400);
+    check('Atrás del sistema (historial) pausa en vez de salir', await top(page) === 'PAUSA' && page.url().startsWith(BASE));
+    await press(page, 'Escape', 150); await sleep(2000);
+
+    await g(() => window.__game.setSetting('remote', 'off'));
+    await press(page, 'ArrowUp', 700);
+    check('desactivar el modo: las flechas vuelven a ser del 2P', await g(() => window.__game.players[1].state) === 'alive');
+    noErrors(errors);
+    await ctx.close();
+  },
+
   async partida() {
     const { ctx, page, errors } = await open({}, '/?debug&players=1');
     const cdp = isChromium ? await ctx.newCDPSession(page) : null;
@@ -550,7 +618,7 @@ const SUITES = {
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SUITES);
 await startServer();
 browser = await engine.launch();
-console.log(`TALON SQUADRON · pruebas e2e · ${BROWSER} ${browser.version()} · ${BASE}`);
+console.log(`1941 · pruebas e2e · ${BROWSER} ${browser.version()} · ${BASE}`);
 for (const name of wanted) {
   if (!SUITES[name]) { console.log(`Suite desconocida: ${name}`); continue; }
   suite = name;

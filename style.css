@@ -1,4 +1,4 @@
-/* TALON SQUADRON — estilos base. El área de juego es un canvas 480x640 (3:4)
+/* 1941 — estilos base. El área de juego es un canvas 480x640 (3:4)
    escalado por JS (renderer.js) sin deformarse. */
 :root { --bg: #05070d; }
 

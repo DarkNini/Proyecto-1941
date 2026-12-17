@@ -1,6 +1,7 @@
-# TALON SQUADRON — Arcade Shooter vertical (PC + móvil + PWA)
+# 1941 — Arcade Shooter vertical (PC + móvil + TV + PWA)
 
-Juego original (inspirado en el género, sin recursos de terceros). HTML5 Canvas 2D, JS ES6+ puro,
+Juego original (inspirado en el género, sin recursos de terceros; el nombre es solo "1941": no se usan
+"Counter Attack" ni logotipos de Capcom). HTML5 Canvas 2D, JS ES6+ puro,
 Web Audio, LocalStorage. **Sin frameworks, sin librerías, sin archivos de imagen/audio**: todo
 el arte es procedural y todo el sonido se sintetiza.
 
@@ -37,6 +38,15 @@ HUD y menús usan **escala 2 como mínimo** (≥ 9 px CSS en un iPhone SE): etiq
 ("1P 0012340", "HI 0050000"), L y W en una sola fila, bloques de vitalidad/loops más grandes y ayudas
 abreviadas. En PC/tablet se mantiene la distribución normal. Con controles táctiles el bloque del P2 se
 aparta del botón de pausa.
+
+## Smart TV: modo mando a distancia (`input.remote`)
+- Se activa solo si el user agent parece una TV (Android/Google TV, Mi TV, Fire TV, Tizen, webOS…) o si no hay
+  puntero ni pantalla táctil; se puede forzar en Opciones → "MANDO A DISTANCIA" (`settings.remote`: auto/on/off).
+- Cruceta + OK manejan al **P1** (no al P2): disparo automático, mantener OK = carga, **OK dos veces = Loop**
+  (filtro anti-autorrepetición: pulsación ≥ 40 ms y hueco 70-350 ms), Atrás = pausa/volver.
+- Atrás del sistema: se añade una entrada al historial y `popstate` se convierte en Esc (no cierra el juego).
+- El P2 solo entra con un mando Bluetooth; mando 1 → P1, mando 2 → P2.
+- No probado en un televisor real (sí con el user agent de Mi TV en la suite `tv`).
 
 ## Mandos (Gamepad API, Fase 9)
 - Mapeo estándar: stick izq./cruceta mover, A/X/RT disparo (mantener = carga), B/Y/LT Loop, Start pausa.
@@ -75,7 +85,8 @@ aparta del botón de pausa.
   menú contextual bloqueado en el canvas (mantener FIRE).
 
 ## Persistencia (storage.js)
-Clave `talonSquadron.v1`: ajustes, top 10 `{name, score, stage}` e iniciales usadas por jugador,
+Clave `talonSquadron.v1` (nombre interno antiguo: se conserva para no perder récords ni ajustes; igual que
+el prefijo de caché `talon-squadron-`): ajustes, top 10 `{name, score, stage}` e iniciales usadas por jugador,
 estadísticas (partidas, derribos, jefes, mejor stage, tiempo). Los datos leídos se **validan**
 (tipos, rangos, nombres A-Z/0-9) y, si LocalStorage falla (modo privado), el juego sigue en memoria.
 
@@ -126,10 +137,10 @@ node tests/e2e.mjs teclado tactil     # solo algunas
 Variables: `PLAYWRIGHT` (ruta del módulo), `BROWSER` (chromium|firefox|webkit), `E2E_OUT` (capturas), `E2E_PORT`.
 Levanta su propio servidor (y lo apaga para la prueba sin conexión). Suites: `carga`, `resoluciones`
 (12 tamaños de 320x568 a 3440x1440), `teclado`, `tactil` (multitáctil real por CDP), `mando` (Gamepad
-simulado), `partida` (stage completo con bot → jefe → récord persistido + memoria), `almacenamiento`,
+simulado), `tv` (mando a distancia con user agent de Mi TV), `partida` (stage completo con bot → jefe → récord persistido + memoria), `almacenamiento`,
 `audio`, `offline`, `rendimiento`. Con CDP, `touchEnd` levanta exactamente los puntos indicados.
 
-Resultado (Fase 9): **Chromium 158: 81/81 · WebKit 26.6: 67/67 · Firefox 155: 67/67** (WebKit y Firefox
+Resultado (Fase 9): **Chromium 158: 95/95 · WebKit 26.6: 81/81 · Firefox 155: 81/81** (WebKit y Firefox
 omiten lo que necesita CDP: multitáctil y limitación de CPU). Firefox no arranca audio sin dispositivo
 de salida (contenedores): la suite lo detecta y solo exige que se cree el AudioContext.
 Para WebKit/Firefox: `node <playwright>/cli.js install-deps webkit firefox && node <playwright>/cli.js install webkit firefox`
@@ -156,6 +167,5 @@ update ≈ 0,3 ms, render ≈ 2,7 ms de media (máx. 7 ms) sobre 16,7 ms → 60 
 - iOS no tiene diálogo de instalación ni `beforeinstallprompt`: solo instrucciones.
 - Pruebas automatizadas en Chromium, WebKit y Firefox de escritorio (Playwright, con emulación táctil y
   de móvil); los mandos se probaron simulando la Gamepad API. Dispositivos reales: ver "Pruebas".
-- Smart TV (p. ej. Google TV): no probado en un televisor. Necesita un navegador instalado; el mando a
-  distancia maneja los menús (flechas + OK = Enter) pero en partida las flechas son del **P2**; para jugar
-  hace falta un mando Bluetooth (si el navegador de la TV expone la Gamepad API). No se instala como app.
+- Smart TV: no probado en un televisor real. Necesita un navegador instalado (Google TV no trae uno);
+  el mando Bluetooth depende de que ese navegador exponga la Gamepad API. En la TV no se instala como app.

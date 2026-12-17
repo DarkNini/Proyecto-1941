@@ -17,6 +17,7 @@ const DEFAULT_SETTINGS = {
   master: 0.8, music: 0.7, sfx: 0.8,
   musicOn: true, sfxOn: true, muted: false,
   touchOpacity: 0.55, btnScale: 1,
+  remote: 'auto',            // modo mando a distancia: 'auto' (detectar TV) | 'on' | 'off'
   lastName: ['AAA', 'AAA'],
 };
 
@@ -46,6 +47,7 @@ function sanitize(raw) {
     muted: bool(s.muted, false),
     touchOpacity: num(s.touchOpacity, 0.2, 1, DEFAULT_SETTINGS.touchOpacity),
     btnScale: num(s.btnScale, 0.8, 1.2, 1),
+    remote: ['auto', 'on', 'off'].includes(s.remote) ? s.remote : 'auto',
     lastName: Array.isArray(s.lastName) ? [cleanName(s.lastName[0]), cleanName(s.lastName[1])] : ['AAA', 'AAA'],
   };
 

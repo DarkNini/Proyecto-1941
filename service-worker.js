@@ -1,5 +1,5 @@
 /**
- * Service Worker de TALON SQUADRON: precarga todo el juego para jugar sin conexión.
+ * Service Worker de 1941: precarga todo el juego para jugar sin conexión.
  *
  * - Producción: cache-first (arranque instantáneo y offline).
  * - localhost / 127.0.0.1: network-first (en desarrollo se ve siempre el código nuevo;
@@ -8,7 +8,7 @@
  * IMPORTANTE: al publicar cambios, sube VERSION. Al añadir un archivo, inclúyelo en ASSETS
  * (`node tools/check-sw.mjs` verifica que no falte ninguno).
  */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CACHE = `talon-squadron-${VERSION}`;
 const DEV = ['localhost', '127.0.0.1'].includes(self.location.hostname);
 

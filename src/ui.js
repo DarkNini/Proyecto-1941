@@ -208,11 +208,14 @@ export function drawPanel(ctx, x, y, w, h, { fill = 'rgba(6,10,26,0.88)', border
 
 /* ═══════════════════════ Logotipo ═══════════════════════ */
 
-const TALON_COLORS = ['#fff6c8', '#ffe27a', '#ffc93c', '#ffa62b', '#f07c1c', '#c8501a', '#8a2f12'];
-const SQUAD_COLORS = ['#eef8ff', '#bfe4ff', '#86c8f4', '#559fdb', '#3574b8', '#24518c', '#183866'];
+const TITLE = '1941';
+const SUBTITLE = 'ARCADE SHOOTER';
+const TITLE_COLORS = ['#fff6c8', '#ffe27a', '#ffc93c', '#ffa62b', '#f07c1c', '#c8501a', '#8a2f12'];
+const SUB_COLORS = ['#eef8ff', '#bfe4ff', '#86c8f4', '#559fdb', '#3574b8', '#24518c', '#183866'];
 
 /** Pinta una palabra en bloques de S px con degradado por fila y contorno grueso. */
 function paintWord(c, word, x0, y0, S, colors, outline, pass) {
+  const o = S >= 6 ? 3 : 2;   // grosor del contorno, proporcional al tamaño
   for (let i = 0; i < word.length; i++) {
     const gi = INDEX.get(word[i]);
     if (gi === undefined) continue;
@@ -222,8 +225,9 @@ function paintWord(c, word, x0, y0, S, colors, outline, pass) {
       for (let x = 0; x < GW; x++) {
         if (!on(m, x, y)) continue;
         const px = gx + x * S, py = y0 + y * S;
-        if (pass === 'shadow') { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(px - 2 + 5, py - 2 + 5, S + 4, S + 4); }
-        else if (pass === 'outline') { c.fillStyle = outline; c.fillRect(px - 3, py - 3, S + 6, S + 6); }
+        // Sombra: el contorno desplazado (o + 2) px hacia abajo-derecha
+        if (pass === 'shadow') { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(px + 2, py + 2, S + 2 * o, S + 2 * o); }
+        else if (pass === 'outline') { c.fillStyle = outline; c.fillRect(px - o, py - o, S + 2 * o, S + 2 * o); }
         else if (pass === 'white') { c.fillStyle = '#fff'; c.fillRect(px, py, S, S); }
         else {
           c.fillStyle = colors[y];
@@ -258,25 +262,25 @@ function paintWings(c, cx, cy, white) {
 }
 
 /**
- * Construye el logotipo "TALON SQUADRON" (una sola vez).
+ * Construye el logotipo "1941" + subtítulo (una sola vez).
  * Devuelve { img, white } — white es la silueta blanca para el destello.
  */
 export function buildLogo() {
-  const S1 = 7, S2 = 4;
-  const w1 = (5 * ADV - 1) * S1, w2 = (8 * ADV - 1) * S2;
-  const W = Math.max(w1, w2) + 24, H = 26 + GH * S1 + 10 + GH * S2 + 14;
+  const S1 = 10, S2 = 3;
+  const w1 = (TITLE.length * ADV - 1) * S1, w2 = (SUBTITLE.length * ADV - 1) * S2;
+  const W = Math.max(w1, w2) + 24, H = 26 + GH * S1 + 12 + GH * S2 + 12;
   const make = (white) => {
     const { canvas: cv, ctx: c } = createCanvas(W, H);
     const x1 = Math.round((W - w1) / 2), y1 = 26;
-    const x2 = Math.round((W - w2) / 2), y2 = y1 + GH * S1 + 10;
+    const x2 = Math.round((W - w2) / 2), y2 = y1 + GH * S1 + 12;
     paintWings(c, W / 2, 11, white);
     if (white) {
-      paintWord(c, 'TALON', x1, y1, S1, null, null, 'white');
-      paintWord(c, 'SQUADRON', x2, y2, S2, null, null, 'white');
+      paintWord(c, TITLE, x1, y1, S1, null, null, 'white');
+      paintWord(c, SUBTITLE, x2, y2, S2, null, null, 'white');
     } else {
       for (const pass of ['shadow', 'outline', 'fill']) {
-        paintWord(c, 'TALON', x1, y1, S1, TALON_COLORS, '#1a0a06', pass);
-        paintWord(c, 'SQUADRON', x2, y2, S2, SQUAD_COLORS, '#050b1a', pass);
+        paintWord(c, TITLE, x1, y1, S1, TITLE_COLORS, '#1a0a06', pass);
+        paintWord(c, SUBTITLE, x2, y2, S2, SUB_COLORS, '#050b1a', pass);
       }
     }
     return cv;

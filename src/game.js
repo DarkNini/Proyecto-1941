@@ -25,13 +25,15 @@ import * as audio from './audio.js';
 import { keepAwake } from './pwa.js';
 
 export class Game {
-  constructor({ renderer, input, pointer, touch = null, debug = false, touchOnly = false }) {
+  constructor({ renderer, input, pointer, touch = null, debug = false, touchOnly = false, tv = false }) {
     this.renderer = renderer;
     this.input = input;
     this.pointer = pointer;
     this.touch = touch;
     this.debug = debug;
     this.touchOnly = touchOnly;
+    this.tvDetected = tv;
+    this._backTrap = false;
     this.fps = 60;
     this._last = null;
 
@@ -59,6 +61,12 @@ export class Game {
     window.addEventListener('pagehide', () => this.pause());
     window.addEventListener('gamepadconnected', () => this.hud.toast('MANDO CONECTADO', 2));
     window.addEventListener('gamepaddisconnected', () => { this.hud.toast('MANDO DESCONECTADO', 2); this.pause(); });
+    // Botón Atrás del mando de la TV: en vez de salir de la página, actúa como Esc (pausa / volver)
+    window.addEventListener('popstate', () => {
+      if (!this.input.remote) return;
+      history.pushState({ game1941: true }, '');
+      this.input.inject('Escape');
+    });
 
     // Móvil girado a horizontal: el área 3:4 queda pequeña → pausa y aviso
     this.landscape = false;
@@ -79,8 +87,14 @@ export class Game {
    */
   get compact() { return this.renderer.scale < 1.15; }
 
-  /** El P2 existe en PC, o en solo táctil si hay un mando asignado a él. */
-  canJoin(i) { return i === 0 || !this.touchOnly || !!this.input.pads[1]; }
+  /** Modo mando a distancia: activado en Opciones, o automático si parece una TV. */
+  get remoteMode() {
+    const r = store.settings.remote;
+    return r === 'on' || (r === 'auto' && this.tvDetected && !this.touchOnly);
+  }
+
+  /** El P2 existe con teclado en PC, o con un mando (solo táctil o mando a distancia). */
+  canJoin(i) { return i === 0 || (!this.touchOnly && !this.input.remote) || !!this.input.pads[1]; }
 
   _hasLivingPartner(deadIndex) {
     return this.players.some((p, i) => i !== deadIndex && p.alive);
@@ -122,6 +136,7 @@ export class Game {
     audio.startMusic();
     audio.resumeMusic();
     keepAwake(true);
+    if (this.input.remote) this.hud.toast('OK x2 = LOOP · ATRÁS = PAUSA', 3.5);
   }
 
   pause() {
@@ -177,6 +192,12 @@ export class Game {
     if (this.touch) {
       this.touch.opacity = s.touchOpacity;
       this.touch.btnScale = s.btnScale;
+    }
+    this.input.remote = this.remoteMode;
+    // Una entrada extra en el historial para que Atrás llegue como popstate y no cierre el juego
+    if (this.input.remote && !this._backTrap) {
+      this._backTrap = true;
+      history.pushState({ game1941: true }, '');
     }
   }
 

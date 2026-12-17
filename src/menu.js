@@ -20,7 +20,7 @@ const KEYS = {
   ok: ['Enter', 'NumpadEnter', 'Space', 'Numpad0', ...pads('A'), ...pads('Start')],
   back: ['Escape', 'Backspace', ...pads('B')],
 };
-const NOT_START = new Set(['F3', 'KeyM']);
+const NOT_START = new Set(['F3', 'KeyM', 'Escape']);   // Esc/Atrás en el título no empieza
 
 const COL = {
   title: '#ffd84a', item: '#e8eef5', sel: '#ffd84a', dim: '#5d6b7a',
@@ -184,8 +184,9 @@ class ListScreen extends Screen {
     const parts = [];
     if (vis.length > 1) parts.push(compact ? '↑↓' : '↑↓ ELEGIR');
     if (vis.some((it) => it.kind !== 'action')) parts.push(compact ? '←→' : '←→ AJUSTAR');
-    parts.push(compact ? 'ENTER' : 'ENTER OK');
-    if (this.opts.onBack) parts.push(compact ? 'ESC' : 'ESC VOLVER');
+    const remote = this.game.input.remote;
+    parts.push(remote ? 'OK' : compact ? 'ENTER' : 'ENTER OK');
+    if (this.opts.onBack) parts.push(remote ? 'ATRÁS' : compact ? 'ESC' : 'ESC VOLVER');
     const hint = this.game.touchOnly ? 'TOCA UNA OPCIÓN' : parts.join(compact ? ' ' : '  ');
     drawText(ctx, hint, GAME_W / 2, L.y + L.h + 8, { scale: compact ? 2 : 1, color: COL.hint, align: 'center' });
   }
@@ -242,7 +243,7 @@ class TitleScreen extends Screen {
     // Aviones en formación
     const sp = g.playerSprites;
     const frame = Math.floor(this.t * 30);
-    const planes = g.touchOnly ? [[0, GAME_W / 2]] : [[0, GAME_W / 2 - 60], [1, GAME_W / 2 + 60]];
+    const planes = g.canJoin(1) ? [[0, GAME_W / 2 - 60], [1, GAME_W / 2 + 60]] : [[0, GAME_W / 2]];
     for (const [i, x] of planes) {
       const s = sp[i];
       const bob = Math.round(Math.sin(this.t * 2.2 + i * 1.7) * 4);
@@ -253,7 +254,7 @@ class TitleScreen extends Screen {
     if (Math.floor(this.t * 2.2) % 2 === 0) {
       drawText(ctx, 'PRESS START', GAME_W / 2, 412, { scale: 3, color: '#ffffff', align: 'center' });
     }
-    drawText(ctx, g.touchOnly ? 'TOCA LA PANTALLA' : 'PULSA ENTER O ESPACIO', GAME_W / 2, 448, { scale: 2, color: COL.hint, align: 'center' });
+    drawText(ctx, g.touchOnly ? 'TOCA LA PANTALLA' : g.input.remote ? 'PULSA OK' : 'PULSA ENTER O ESPACIO', GAME_W / 2, 448, { scale: 2, color: COL.hint, align: 'center' });
     drawText(ctx, 'JUEGO ORIGINAL · HTML5 CANVAS', GAME_W / 2, GAME_H - 30, { scale: g.compact ? 2 : 1, color: '#6d8197', align: 'center' });
   }
 }
@@ -322,6 +323,7 @@ function optionsScreen(menu) {
       { label: 'OPACIDAD CTRL.', kind: 'slider', get: () => s().touchOpacity, set: set('touchOpacity'), min: 0.2, max: 1, step: 0.1, hidden: noTouch },
       { label: 'TAMAÑO BOTONES', kind: 'slider', get: () => s().btnScale, set: set('btnScale'), min: 0.8, max: 1.2, step: 0.1, hidden: noTouch },
       { label: 'PANTALLA COMPLETA', kind: 'toggle', get: isFs, set: toggleFs, hidden: () => !fsSupported() },
+      { label: 'MANDO A DISTANCIA', kind: 'toggle', get: () => g.remoteMode, set: (v) => g.setSetting('remote', v ? 'on' : 'off'), hidden: () => g.touchOnly },
       {
         label: 'BORRAR RÉCORDS', kind: 'action', confirm: '¿SEGURO? PULSA OTRA VEZ',
         run: () => { store.resetRecords(); g.hud.toast('RÉCORDS BORRADOS'); },
@@ -345,11 +347,17 @@ const CONTROLS_TOUCH = [
   ['MANDO = JUGADOR 2'], ['MOVER', 'STICK / CRUCETA'], ['DISPARO', 'A / X / RT'], ['LOOP', 'B / Y / LT'],
   ['PAUSA', 'START'],
 ];
+const CONTROLS_TV = [
+  ['MANDO A DISTANCIA (1P)'], ['MOVER', 'CRUCETA'], ['DISPARO', 'AUTOMÁTICO'], ['CARGA', 'MANTÉN OK'],
+  ['LOOP', 'OK DOS VECES'], ['PAUSA', 'ATRÁS'],
+  ['MANDO BLUETOOTH'], ['', 'MANDO 1 = 1P, 2 = 2P'], ['MOVER', 'STICK / CRUCETA'], ['DISPARO', 'A / X / RT'],
+  ['LOOP', 'B / Y / LT'], ['PAUSA', 'START'],
+];
 const CTRL_LINE = 19;
 
 function controlsScreen(menu) {
   const g = menu.game;
-  const rows = g.touchOnly ? CONTROLS_TOUCH : CONTROLS_KB;
+  const rows = g.touchOnly ? CONTROLS_TOUCH : g.input.remote ? CONTROLS_TV : CONTROLS_KB;
   return new ListScreen(menu, {
     title: 'CONTROLES',
     contentH: rows.length * CTRL_LINE + 10,
