@@ -31,6 +31,13 @@ Título (logo, PRESS START, HI-SCORE; a los 12 s alterna con la tabla de récord
 - P1 solo y muere → Game Over inmediato. Ambos muertos → Game Over.
 - En dispositivos solo táctiles (`any-pointer: fine` ausente) **solo existe el P1**.
 
+## Pantallas pequeñas (`game.compact`)
+Si el área de juego mide menos de ~550 px CSS de ancho (`renderer.scale < 1.15`, móviles en vertical),
+HUD y menús usan **escala 2 como mínimo** (≥ 9 px CSS en un iPhone SE): etiqueta y valor en la misma línea
+("1P 0012340", "HI 0050000"), L y W en una sola fila, bloques de vitalidad/loops más grandes y ayudas
+abreviadas. En PC/tablet se mantiene la distribución normal. Con controles táctiles el bloque del P2 se
+aparta del botón de pausa.
+
 ## Mandos (Gamepad API, Fase 9)
 - Mapeo estándar: stick izq./cruceta mover, A/X/RT disparo (mantener = carga), B/Y/LT Loop, Start pausa.
   En menús: dirección, A aceptar, B volver.
@@ -149,5 +156,6 @@ update ≈ 0,3 ms, render ≈ 2,7 ms de media (máx. 7 ms) sobre 16,7 ms → 60 
 - iOS no tiene diálogo de instalación ni `beforeinstallprompt`: solo instrucciones.
 - Pruebas automatizadas en Chromium, WebKit y Firefox de escritorio (Playwright, con emulación táctil y
   de móvil); los mandos se probaron simulando la Gamepad API. Dispositivos reales: ver "Pruebas".
-- En móviles pequeños (≤ 390 px de ancho) los textos secundarios a escala 1 ("1P", "HI-SCORE", ayudas
-  de menú) miden ~5-6 px CSS; puntuaciones, vitalidad y menús (escala 2) miden 9-12 px.
+- Smart TV (p. ej. Google TV): no probado en un televisor. Necesita un navegador instalado; el mando a
+  distancia maneja los menús (flechas + OK = Enter) pero en partida las flechas son del **P2**; para jugar
+  hace falta un mando Bluetooth (si el navegador de la TV expone la Gamepad API). No se instala como app.

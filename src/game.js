@@ -73,6 +73,12 @@ export class Game {
     this._ms = { update: 0, render: 0 };
   }
 
+  /**
+   * Pantalla pequeña (área de juego < ~550 px CSS de ancho, p. ej. móviles en vertical):
+   * HUD y menús usan textos de escala 2 como mínimo para que se lean bien.
+   */
+  get compact() { return this.renderer.scale < 1.15; }
+
   /** El P2 existe en PC, o en solo táctil si hay un mando asignado a él. */
   canJoin(i) { return i === 0 || !this.touchOnly || !!this.input.pads[1]; }
 

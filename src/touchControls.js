@@ -359,7 +359,7 @@ export class TouchControls {
     ctx.stroke();
     // Texto
     ctx.globalAlpha = Math.min(1, alpha + 0.3);
-    const s = r >= 30 ? 2 : 1;
+    const s = r >= 25 ? 2 : 1;
     drawText(ctx, label, cx, cy - textHeight(s) / 2, { scale: s, align: 'center' });
   }
 

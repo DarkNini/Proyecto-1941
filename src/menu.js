@@ -84,7 +84,8 @@ class ListScreen extends Screen {
     const n = this.visible().length;
     const w = this.opts.w || 400;
     const titleH = this.opts.title ? 50 : 16;
-    const contentH = this.opts.contentH || 0;
+    const c = this.opts.contentH;
+    const contentH = typeof c === 'function' ? c() : (c || 0);
     const h = titleH + contentH + n * ROW_H + 14;
     const y = this.opts.y !== undefined ? this.opts.y : Math.round((GAME_H - h) / 2);
     return { x: Math.round((GAME_W - w) / 2), y, w, h, contentY: y + titleH, rowsY: y + titleH + contentH };
@@ -178,13 +179,15 @@ class ListScreen extends Screen {
       this._drawValue(ctx, it, L.x + L.w - 20, ry + 6);
     }
 
+    // En pantallas pequeñas la ayuda va a escala 2, con las palabras justas
+    const compact = this.game.compact;
     const parts = [];
-    if (vis.length > 1) parts.push('↑↓ ELEGIR');
-    if (vis.some((it) => it.kind !== 'action')) parts.push('←→ AJUSTAR');
-    parts.push('ENTER OK');
-    if (this.opts.onBack) parts.push('ESC VOLVER');
-    const hint = this.game.touchOnly ? 'TOCA UNA OPCIÓN' : parts.join('  ');
-    drawText(ctx, hint, GAME_W / 2, L.y + L.h + 8, { color: COL.hint, align: 'center' });
+    if (vis.length > 1) parts.push(compact ? '↑↓' : '↑↓ ELEGIR');
+    if (vis.some((it) => it.kind !== 'action')) parts.push(compact ? '←→' : '←→ AJUSTAR');
+    parts.push(compact ? 'ENTER' : 'ENTER OK');
+    if (this.opts.onBack) parts.push(compact ? 'ESC' : 'ESC VOLVER');
+    const hint = this.game.touchOnly ? 'TOCA UNA OPCIÓN' : parts.join(compact ? ' ' : '  ');
+    drawText(ctx, hint, GAME_W / 2, L.y + L.h + 8, { scale: compact ? 2 : 1, color: COL.hint, align: 'center' });
   }
 
   _drawValue(ctx, it, right, y) {
@@ -226,8 +229,13 @@ class TitleScreen extends Screen {
 
   draw(ctx) {
     const g = this.game;
-    drawText(ctx, 'HI-SCORE', GAME_W / 2, 10, { color: '#ff5a4a', align: 'center' });
-    drawText(ctx, String(store.hiScore).padStart(7, '0'), GAME_W / 2, 21, { scale: 2, color: '#ffe066', align: 'center' });
+    const hi = String(store.hiScore).padStart(7, '0');
+    if (g.compact) {
+      drawText(ctx, `HI-SCORE ${hi}`, GAME_W / 2, 14, { scale: 2, color: '#ffe066', align: 'center' });
+    } else {
+      drawText(ctx, 'HI-SCORE', GAME_W / 2, 10, { color: '#ff5a4a', align: 'center' });
+      drawText(ctx, hi, GAME_W / 2, 21, { scale: 2, color: '#ffe066', align: 'center' });
+    }
 
     this.menu.drawLogo(ctx, 70 + Math.round(Math.sin(this.t * 1.6) * 3));
 
@@ -246,7 +254,7 @@ class TitleScreen extends Screen {
       drawText(ctx, 'PRESS START', GAME_W / 2, 412, { scale: 3, color: '#ffffff', align: 'center' });
     }
     drawText(ctx, g.touchOnly ? 'TOCA LA PANTALLA' : 'PULSA ENTER O ESPACIO', GAME_W / 2, 448, { scale: 2, color: COL.hint, align: 'center' });
-    drawText(ctx, 'JUEGO ORIGINAL · HTML5 CANVAS', GAME_W / 2, GAME_H - 30, { color: '#6d8197', align: 'center' });
+    drawText(ctx, 'JUEGO ORIGINAL · HTML5 CANVAS', GAME_W / 2, GAME_H - 30, { scale: g.compact ? 2 : 1, color: '#6d8197', align: 'center' });
   }
 }
 
@@ -363,14 +371,18 @@ function controlsScreen(menu) {
 /** Récords. attract = true: se muestra solo desde el título y vuelve automáticamente. */
 function recordsScreen(menu, attract) {
   const RANK_COLORS = ['#ffd84a', '#d9e2ea', '#e0975a'];
+  const hs = () => (menu.game.compact ? 2 : 1);          // escala de las cabeceras
+  const headH = () => 7 * hs() + 7;
   const scr = new ListScreen(menu, {
     title: 'RÉCORDS', y: 40,
-    contentH: 14 + 10 * 19 + 12 + 3 * 18,
+    contentH: () => headH() + 10 * 19 + 12 + 3 * 18,
     drawContent: (ctx, x, y) => {
-      drawText(ctx, 'POS', x + 24, y, { color: COL.hint });
-      drawText(ctx, 'NOMBRE', x + 80, y, { color: COL.hint });
-      drawText(ctx, 'PUNTOS', x + 290, y, { color: COL.hint, align: 'right' });
-      drawText(ctx, 'STAGE', x + 376, y, { color: COL.hint, align: 'right' });
+      const s = hs();
+      drawText(ctx, 'POS', x + 24, y, { scale: s, color: COL.hint });
+      drawText(ctx, 'NOMBRE', x + 80, y, { scale: s, color: COL.hint });
+      drawText(ctx, 'PUNTOS', x + 290, y, { scale: s, color: COL.hint, align: 'right' });
+      drawText(ctx, 'STAGE', x + 376, y, { scale: s, color: COL.hint, align: 'right' });
+      y += headH() - 14;
       store.scores.forEach((e, i) => {
         const ry = y + 14 + i * 19;
         const c = RANK_COLORS[i] || COL.item;
@@ -568,7 +580,8 @@ class NameEntryScreen extends Screen {
     const i = this.player.index;
     drawText(ctx, `JUGADOR ${i + 1}`, GAME_W / 2, 172, { scale: 2, color: P_COLORS[i], align: 'center' });
     drawText(ctx, `${String(this.player.score).padStart(7, '0')}  ·  PUESTO ${this.rank + 1}`, GAME_W / 2, 196, { scale: 2, color: '#ffffff', align: 'center' });
-    drawText(ctx, 'ESCRIBE TUS INICIALES', GAME_W / 2, 226, { color: COL.hint, align: 'center' });
+    const ts = this.game.compact ? 2 : 1;
+    drawText(ctx, 'ESCRIBE TUS INICIALES', GAME_W / 2, 226, { scale: ts, color: COL.hint, align: 'center' });
 
     for (let s = 0; s < 3; s++) {
       const x = this._slotX(s);
@@ -586,7 +599,7 @@ class NameEntryScreen extends Screen {
     drawPanel(ctx, GAME_W / 2 - 70, 400, 140, 40, { fill: 'rgba(40,30,8,0.9)' });
     drawText(ctx, 'OK', GAME_W / 2, 413, { scale: 2, color: '#ffd84a', align: 'center' });
     const hint = this.game.touchOnly ? 'TOCA ▲▼ PARA CAMBIAR' : '↑↓ LETRA  ←→ MOVER  ENTER OK';
-    drawText(ctx, hint, GAME_W / 2, 452, { color: COL.hint, align: 'center' });
+    drawText(ctx, hint, GAME_W / 2, 452, { scale: ts, color: COL.hint, align: 'center' });
   }
 }
 
