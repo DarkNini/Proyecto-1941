@@ -1,6 +1,7 @@
 /**
  * Game: bucle principal, pausa, ciclo de vida de jugadores,
- * sistemas de combate, power-ups, charge shot, loop/barrel roll.
+ * sistemas de combate, power-ups, charge shot, loop/barrel roll,
+ * boss, stage progression.
  */
 import { GAME_W, GAME_H, MAX_DT, PLAYER, LOOP, POWERUP } from './config.js';
 import { Background } from './background.js';
@@ -8,7 +9,7 @@ import { Player } from './player.js';
 import { buildPlayerSprites } from './sprites.js';
 import { Lightning } from './lightning.js';
 import { BulletPool } from './projectiles.js';
-import { EnemyPool, WaveSpawner } from './enemy.js';
+import { EnemyPool, Boss, StageManager } from './enemy.js';
 import { ParticlePool } from './particles.js';
 import { PowerupPool, randomPuType } from './powerups.js';
 import { resolveCollisions } from './collisions.js';
@@ -46,7 +47,8 @@ export class Game {
     this.enemies = new EnemyPool();
     this.particles = new ParticlePool();
     this.powerups = new PowerupPool();
-    this.spawner = new WaveSpawner(this.enemies);
+    this.boss = new Boss();
+    this.stage = new StageManager(this.enemies, this.boss);
 
     // ── Loop flash ──
     this._loopFlash = 0;
@@ -92,14 +94,14 @@ export class Game {
     if (this.gameOver) { this.gameOverT += dt; this.background.update(dt); return; }
 
     this.background.update(dt);
-    this.spawner.update(dt);
+    this.stage.update(dt);
+    this.boss.update(dt, this.enemyBullets, this.players);
     if (this._loopFlash > 0) this._loopFlash -= dt;
 
     const input = this.input;
     for (const p of this.players) {
       const bolt = this.bolts[p.index];
 
-      // ── Muerte / reaparición ──
       if (p.state === 'dead') {
         if (this._hasLivingPartner(p.index)) {
           if (p.deadTimer > 0) { p.deadTimer -= dt; if (p.deadTimer < 0) p.deadTimer = 0; }
@@ -115,7 +117,6 @@ export class Game {
       }
       if (bolt.update(dt)) p.enter();
 
-      // Detectar inicio de loop para efecto visual
       const wasLooping = p.loopT > 0;
       p.update(dt, input.getState(p.index), this.playerBullets);
       if (p.looping && !wasLooping) {
@@ -123,7 +124,6 @@ export class Game {
       }
     }
 
-    // Muerte simultánea
     const activos = this.players.filter(p => p.state !== 'absent');
     if (activos.length > 0 && activos.every(p => p.state === 'dead' || p.state === 'gone')) {
       this._triggerGameOver();
@@ -143,9 +143,11 @@ export class Game {
       players: this.players,
       particles: this.particles,
       powerups: this.powerups,
+      boss: this.boss,
       onEnemyKill: (e) => this._onEnemyKill(e),
       onPlayerHit: (p, dmg) => this._onPlayerHit(p, dmg),
       onPowerup: (p, type) => this._onPowerup(p, type),
+      onBossKill: () => this._onBossKill(),
     });
   }
 
@@ -160,10 +162,31 @@ export class Game {
     }
     if (best) best.score += e.score;
 
-    // Drop power-up
     if (Math.random() < POWERUP.dropChance) {
       this.powerups.spawn(randomPuType(), e.x, e.y);
     }
+  }
+
+  _onBossKill() {
+    const b = this.boss;
+    // Multiple explosions for boss death
+    for (let i = 0; i < 6; i++) {
+      const ox = (Math.random() - 0.5) * 60;
+      const oy = (Math.random() - 0.5) * 40;
+      this.particles.spawnExplosion(b.x + ox, b.y + oy, 2);
+    }
+    this.particles.spawnScore(b.x, b.y - 30, b.score);
+    // Award score to all alive players
+    for (const p of this.players) {
+      if (p.alive) p.score += b.score;
+    }
+    // Drop multiple power-ups
+    for (let i = 0; i < 4; i++) {
+      const ox = (Math.random() - 0.5) * 80;
+      this.powerups.spawn(randomPuType(), b.x + ox, b.y);
+    }
+    // Clear enemy bullets
+    this.enemyBullets.clear();
   }
 
   _onPlayerHit(p, dmg) {
@@ -217,18 +240,16 @@ export class Game {
 
     this.background.drawBack(ctx);
 
-    // ── Sombras ──
     for (const p of this.players) p.drawShadow(ctx);
 
-    // ── Entidades ──
     this.enemies.draw(ctx);
+    this.boss.draw(ctx);
     this.powerups.draw(ctx);
     for (const p of this.players) p.draw(ctx);
     this.playerBullets.draw(ctx);
     this.enemyBullets.draw(ctx);
     this.particles.draw(ctx);
 
-    // ── Loop flash ──
     if (this._loopFlash > 0) {
       ctx.globalAlpha = this._loopFlash * 4;
       ctx.fillStyle = '#aaddff';
@@ -236,7 +257,6 @@ export class Game {
       ctx.globalAlpha = 1;
     }
 
-    // ── Loop blast radius indicator ──
     for (const p of this.players) {
       if (!p.alive || !p.looping) continue;
       const t = 1 - p.loopT / LOOP.duration;
@@ -254,15 +274,18 @@ export class Game {
 
     // ── HUD ──
     this._drawHud(ctx, r);
+    this.boss.drawHpBar(ctx);
+    this.stage.drawBanner(ctx, r);
 
-    // ── Temporizador / Game Over ──
+    // ── Stage indicator ──
+    r.text(`STAGE ${this.stage.stageNum}`, GAME_W / 2, 8, { size: 10, align: 'center', color: '#8899aa' });
+
     for (const p of this.players) {
       if (p.state === 'dead' && p.deadTimer > 0 && this._hasLivingPartner(p.index)) this._drawRespawnTimer(ctx, r, p);
       if (p.state === 'dead' && p.canRespawn && this._hasLivingPartner(p.index)) this._drawRespawnReady(ctx, r, p);
     }
     if (this.gameOver) this._drawGameOver(ctx, r);
 
-    // ── Pausa ──
     if (this.paused && !this.gameOver) {
       ctx.fillStyle = 'rgba(0,0,12,0.55)';
       ctx.fillRect(0, 0, GAME_W, GAME_H);
@@ -272,7 +295,6 @@ export class Game {
 
     if (this.touch) this.touch.draw(ctx);
 
-    // ── Debug ──
     if (this.debug) {
       r.text(`${this.fps.toFixed(0)} FPS  x${r.scale.toFixed(2)}`, 6, 6, { size: 11, color: '#7dff7d' });
       for (const p of this.players) {
@@ -281,6 +303,8 @@ export class Game {
       }
       r.text(`b:${this.playerBullets.count}/${this.enemyBullets.count} e:${this.enemies.count} pu:${this.powerups.count}`,
         6, 48, { size: 10, color: '#7dff7d' });
+      r.text(`stg:${this.stage.stageNum} st:${this.stage.state} w:${this.stage.waveIndex}/${this.stage.waves.length} boss:${this.boss.active ? this.boss.hp : '-'}`,
+        6, 60, { size: 10, color: '#7dff7d' });
     }
   }
 
@@ -290,11 +314,9 @@ export class Game {
       const align = p.index === 0 ? 'left' : 'right';
       const x = p.index === 0 ? 10 : GAME_W - 10;
 
-      // Score
       r.text(`P${p.index + 1}`, x, 8, { size: 10, align, color: '#aaa' });
       r.text(String(p.score).padStart(7, '0'), x, 20, { size: 13, align, color: '#fff' });
 
-      // Vitality bars
       const bx = p.index === 0 ? 10 : GAME_W - 10 - p.maxHp * 11;
       for (let i = 0; i < p.maxHp; i++) {
         const sx = bx + i * 11;
@@ -305,11 +327,9 @@ export class Game {
         ctx.strokeRect(sx, 36, 9, 6);
       }
 
-      // Weapon level indicator
       const wx = p.index === 0 ? 10 : GAME_W - 10 - 36;
       r.text(`W${p.weaponLevel}`, wx, 48, { size: 9, color: p.weaponLevel >= 4 ? '#ffdd44' : '#88aacc' });
 
-      // Loop charges
       const lx = p.index === 0 ? 36 : GAME_W - 46;
       for (let i = 0; i < p.loopCharges; i++) {
         ctx.fillStyle = '#4488ff';

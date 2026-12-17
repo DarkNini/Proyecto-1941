@@ -41,14 +41,14 @@ el arte es procedural y todo el sonido se sintetiza.
 | `player.js` | Ciclo de vida, vitalidad, disparo (normal + carga), niveles de arma, loop/barrel roll. |
 | `lightning.js` | Rayo de entrada/reaparición de jugador (procedural, reutilizable). |
 | `projectiles.js` | Pool de balas (jugador y enemigos) con drawImage y halo. |
-| `enemy.js` | Pool de enemigos + sprites procedurales + WaveSpawner (oleadas progresivas). |
+| `enemy.js` | Pool de enemigos (fighter, formation, bomber, ace, turret) + Boss + StageManager. |
 | `particles.js` | Pool de partículas: explosiones, chispas de impacto, puntuación flotante. |
 | `powerups.js` | Pool de power-ups (POW, BOMB, WING, STAR) con sprites procedurales y drop aleatorio. |
-| `collisions.js` | AABB: balas vs enemigos/jugadores, cuerpo, loop blast, recogida de power-ups. |
+| `collisions.js` | AABB: balas vs enemigos/boss/jugadores, cuerpo, loop blast, recogida de power-ups. |
 | `game.js` | Bucle rAF, pausa, Game Over, combate, HUD provisional, integra todos los sistemas. |
 | `main.js` | Arranque, detección de touchOnly, cableado. |
 
-Pendientes por fase: boss, formaciones avanzadas, audio, hud, menu, storage, ui;
+Pendientes por fase: audio, hud, menu, storage, ui;
 `manifest.json`, `service-worker.js` e iconos (Fase 8).
 
 ## Reglas del proyecto

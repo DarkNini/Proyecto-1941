@@ -33,9 +33,22 @@ export const BULLET = {
 };
 
 export const ENEMY = {
-  poolSize: 40,      // máximo de enemigos simultáneos
+  poolSize: 50,      // máximo de enemigos simultáneos
   spawnMargin: 30,   // margen de aparición fuera de pantalla
   scoreBase: 100,    // puntos base por enemigo destruido
+};
+
+export const BOSS = {
+  enterSpeed: 40,    // px/s al entrar en pantalla
+  targetY: 90,       // posición vertical de combate
+  hp: 50,            // vida base (escala con stage)
+  hpPerStage: 15,    // HP extra por stage
+  score: 5000,       // puntos base por boss
+  fireRate1: 0.8,    // s entre disparos fase 1
+  fireRate2: 0.5,    // s entre disparos fase 2 (<50% HP)
+  bulletSpeed: 180,
+  hitW: 60,
+  hitH: 40,
 };
 
 export const PARTICLE = {

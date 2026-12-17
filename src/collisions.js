@@ -1,9 +1,8 @@
 /**
- * Detección de colisiones AABB (hitboxes rectangulares).
+ * Detección de colisiones AABB.
  *
- * Procesa: balas del jugador vs enemigos, balas enemigas vs jugadores,
- * cuerpo enemigo vs jugadores, power-ups vs jugadores,
- * y efecto del loop (limpia balas + daña enemigos cercanos).
+ * Procesa: balas del jugador vs enemigos y boss, balas enemigas vs jugadores,
+ * cuerpo enemigo vs jugadores, power-ups, loop blast.
  */
 import { LOOP, POWERUP } from './config.js';
 
@@ -12,23 +11,31 @@ function overlap(ax, ay, aw, ah, bx, by, bw, bh) {
          Math.abs(ay - by) < (ah + bh) / 2;
 }
 
-/**
- * @param {object} o  Sistemas del juego
- */
 export function resolveCollisions({
-  playerBullets, enemyBullets, enemies, players, particles, powerups,
-  onEnemyKill, onPlayerHit, onPowerup,
+  playerBullets, enemyBullets, enemies, players, particles, powerups, boss,
+  onEnemyKill, onPlayerHit, onPowerup, onBossKill,
 }) {
   // ── Balas del jugador vs enemigos ──
   for (const b of playerBullets.active()) {
-    for (const e of enemies.active()) {
-      if (overlap(b.x, b.y, b.w, b.h, e.x, e.y, e.hitW, e.hitH)) {
-        playerBullets.kill(b);
-        particles.spawnHit(b.x, b.y);
-        if (enemies.hit(e, b.dmg)) {
-          onEnemyKill(e);
+    let hit = false;
+
+    // vs boss
+    if (boss && boss.active && !boss.entering &&
+        overlap(b.x, b.y, b.w, b.h, boss.x, boss.y, boss.hitW, boss.hitH)) {
+      playerBullets.kill(b);
+      particles.spawnHit(b.x, b.y);
+      if (boss.hit(b.dmg)) onBossKill();
+      hit = true;
+    }
+
+    if (!hit) {
+      for (const e of enemies.active()) {
+        if (overlap(b.x, b.y, b.w, b.h, e.x, e.y, e.hitW, e.hitH)) {
+          playerBullets.kill(b);
+          particles.spawnHit(b.x, b.y);
+          if (enemies.hit(e, b.dmg)) onEnemyKill(e);
+          break;
         }
-        break;
       }
     }
   }
@@ -51,15 +58,24 @@ export function resolveCollisions({
       if (!p.alive || p.invuln > 0) continue;
       if (overlap(e.x, e.y, e.hitW, e.hitH, p.x, p.y, p.hitW, p.hitH)) {
         onPlayerHit(p, 1);
-        if (enemies.hit(e, 2)) {
-          onEnemyKill(e);
-        }
+        if (enemies.hit(e, 2)) onEnemyKill(e);
         break;
       }
     }
   }
 
-  // ── Loop: limpia balas cercanas y daña enemigos ──
+  // ── Boss body vs jugadores ──
+  if (boss && boss.active && !boss.entering) {
+    for (const p of players) {
+      if (!p.alive || p.invuln > 0) continue;
+      if (overlap(boss.x, boss.y, boss.hitW, boss.hitH, p.x, p.y, p.hitW, p.hitH)) {
+        onPlayerHit(p, 2);
+        break;
+      }
+    }
+  }
+
+  // ── Loop: limpia balas + daña enemigos + daña boss ──
   for (const p of players) {
     if (!p.alive || !p.looping) continue;
     const r2 = LOOP.blastRadius * LOOP.blastRadius;
@@ -74,9 +90,13 @@ export function resolveCollisions({
 
     for (const e of enemies.active()) {
       if (overlap(p.x, p.y, LOOP.blastRadius, LOOP.blastRadius, e.x, e.y, e.hitW, e.hitH)) {
-        if (enemies.hit(e, LOOP.damage)) {
-          onEnemyKill(e);
-        }
+        if (enemies.hit(e, LOOP.damage)) onEnemyKill(e);
+      }
+    }
+
+    if (boss && boss.active && !boss.entering) {
+      if (overlap(p.x, p.y, LOOP.blastRadius, LOOP.blastRadius, boss.x, boss.y, boss.hitW, boss.hitH)) {
+        if (boss.hit(LOOP.damage)) onBossKill();
       }
     }
   }
