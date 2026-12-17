@@ -10,6 +10,7 @@ import { GAME_W, GAME_H } from './config.js';
 import * as audio from './audio.js';
 import { store, NAME_CHARS } from './storage.js';
 import { drawText, drawPanel, buildLogo } from './ui.js';
+import { installMode, promptInstall } from './pwa.js';
 
 const KEYS = {
   up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
@@ -259,7 +260,37 @@ function mainMenu(menu) {
       { label: 'RÉCORDS', kind: 'action', run: () => menu.push(recordsScreen(menu, false)) },
       { label: 'CONTROLES', kind: 'action', run: () => menu.push(controlsScreen(menu)) },
       { label: 'OPCIONES', kind: 'action', run: () => menu.push(optionsScreen(menu)) },
+      { label: 'INSTALAR APP', kind: 'action', run: () => install(menu), hidden: () => !installMode() },
     ],
+    onBack: () => menu.pop(),
+  });
+}
+
+function install(menu) {
+  if (installMode() === 'ios') { menu.push(iosInstallScreen(menu)); return; }
+  promptInstall().then((ok) => menu.game.hud.toast(ok ? 'INSTALANDO EL JUEGO' : 'INSTALACIÓN CANCELADA', 2));
+}
+
+const IOS_STEPS = [
+  ['EN SAFARI:', COL.danger],
+  ['1. TOCA EL BOTÓN COMPARTIR', COL.item],
+  ['2. AÑADIR A PANTALLA', COL.item],
+  ['   DE INICIO', COL.item],
+  ['3. PULSA AÑADIR', COL.item],
+  ['', COL.item],
+  ['SE ABRIRÁ A PANTALLA', COL.value],
+  ['COMPLETA Y FUNCIONARÁ', COL.value],
+  ['SIN CONEXIÓN.', COL.value],
+];
+
+function iosInstallScreen(menu) {
+  return new ListScreen(menu, {
+    title: 'INSTALAR', w: 400,
+    contentH: IOS_STEPS.length * 20 + 8,
+    drawContent: (ctx, x, y) => {
+      IOS_STEPS.forEach(([line, color], i) => drawText(ctx, line, x + 28, y + i * 20, { scale: 2, color }));
+    },
+    items: [{ label: 'VOLVER', kind: 'action', run: () => menu.pop() }],
     onBack: () => menu.pop(),
   });
 }

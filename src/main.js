@@ -5,6 +5,7 @@ import { TouchControls } from './touchControls.js';
 import { PointerUI } from './ui.js';
 import { Game } from './game.js';
 import { unlock } from './audio.js';
+import { registerServiceWorker } from './pwa.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -32,6 +33,12 @@ for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
 
 const game = new Game({ renderer, input, pointer, touch, debug: params.has('debug'), touchOnly });
 game.start();
+
+// PWA: caché sin conexión. ?nosw desactiva el Service Worker y borra sus cachés (depuración).
+registerServiceWorker({
+  disabled: params.has('nosw'),
+  onUpdate: () => game.hud.toast('NUEVA VERSIÓN: REINICIA', 4),
+});
 
 // Atajo de desarrollo: ?players=1|2 salta el menú y empieza directamente
 if (params.has('players')) game.startRun(params.get('players') === '2' ? 2 : 1);

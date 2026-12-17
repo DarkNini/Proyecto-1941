@@ -21,7 +21,7 @@ export class Hud {
     this.toastT = 0;
   }
 
-  toast(text) { this.toastText = text; this.toastT = 1.4; }
+  toast(text, secs = 1.4) { this.toastText = text; this.toastT = secs; }
 
   update(dt) {
     this.t += dt;

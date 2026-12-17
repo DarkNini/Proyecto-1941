@@ -8,7 +8,10 @@ el arte es procedural y todo el sonido se sintetiza.
 - Servir en local (los módulos ES **no funcionan con file://**):
   `python3 -m http.server 8765` en la raíz y abrir `http://localhost:8765/`.
 - Atajos de desarrollo por URL: `?players=1|2` salta el menú y empieza la partida; `?debug` muestra
-  FPS/estado y expone `window.__game`; `?touch=1` simula un dispositivo solo táctil.
+  FPS, ms de update/render y estado, y expone `window.__game`; `?touch=1` simula un dispositivo solo
+  táctil; `?nosw` elimina el Service Worker y sus cachés.
+- `node tools/check-sw.mjs`: verifica que `ASSETS` del Service Worker incluye todos los archivos.
+- `node tools/gen-icons.mjs`: regenera los iconos PNG de `assets/icons/` (procedurales, sin dependencias).
 - Teclas: `Esc` pausa / vuelve atrás en menús, `M` silencia/restaura, `F3` overlay de depuración;
   con `?debug`, `1`/`2` derriban a P1/P2.
 
@@ -41,6 +44,20 @@ Título (logo, PRESS START, HI-SCORE; a los 12 s alterna con la tabla de récord
 - Volumen general, música y efectos por separado (con on/off) y silencio global; se guardan en LocalStorage.
 - Un único buffer de ruido compartido (sin asignaciones por disparo). Alarma de vitalidad baja con 1 bloque.
 
+## PWA (Fase 8)
+- `manifest.json`: standalone (con `display_override` fullscreen), vertical, iconos 192/512 + maskable.
+  `index.html` añade apple-touch-icon y metas de iOS (pantalla completa desde el icono de inicio).
+- `service-worker.js` precarga todo (`ASSETS`) en `talon-squadron-<VERSION>`:
+  **cache-first** en producción, **network-first** en localhost/127.0.0.1 (en desarrollo se ve el código
+  nuevo y offline sigue funcionando). `skipWaiting` + `clients.claim`; borra cachés viejas al activar.
+- **Al publicar cambios: subir `VERSION`** en `service-worker.js`. Al añadir un archivo: añadirlo a
+  `ASSETS` y ejecutar `node tools/check-sw.mjs`. Con una versión nueva el juego avisa "NUEVA VERSIÓN: REINICIA".
+- Requiere HTTPS (o localhost) para el Service Worker; las rutas son relativas (sirve en subcarpetas, p. ej. GitHub Pages).
+- Instalación (`pwa.js`): Chromium → "INSTALAR APP" en el menú abre el diálogo nativo (`beforeinstallprompt`);
+  iOS Safari → pantalla con instrucciones (Compartir → Añadir a pantalla de inicio); ya instalada → no aparece.
+- Móvil: Wake Lock durante la partida, pausa automática + aviso al girar a horizontal,
+  menú contextual bloqueado en el canvas (mantener FIRE).
+
 ## Persistencia (storage.js)
 Clave `talonSquadron.v1`: ajustes, top 10 `{name, score, stage}` e iniciales usadas por jugador,
 estadísticas (partidas, derribos, jefes, mejor stage, tiempo). Los datos leídos se **validan**
@@ -69,9 +86,10 @@ estadísticas (partidas, derribos, jefes, mejor stage, tiempo). Los datos leído
 | `menu.js` | Pila de pantallas: título, menú, récords, controles, opciones, pausa, cuenta atrás, Game Over, iniciales. |
 | `storage.js` | LocalStorage validado: ajustes, récords, estadísticas. |
 | `game.js` | Bucle rAF, estados `title`/`play`/`over`, ciclo de partida, combate, integra todos los sistemas. |
-| `main.js` | Arranque, detección de touchOnly, desbloqueo de audio, cableado. |
+| `pwa.js` | Registro del Service Worker, instalación por plataforma, Wake Lock. |
+| `main.js` | Arranque, detección de touchOnly, desbloqueo de audio, registro del SW, cableado. |
 
-Pendiente: `manifest.json`, `service-worker.js` e iconos (Fase 8).
+Raíz: `manifest.json`, `service-worker.js`, `assets/icons/` (generados por `tools/gen-icons.mjs`).
 
 ## Reglas del proyecto
 - Resolución interna fija 480x640; solo cambia el tamaño CSS. `image-rendering: pixelated`.
@@ -79,8 +97,12 @@ Pendiente: `manifest.json`, `service-worker.js` e iconos (Fase 8).
   coordenadas y escalas enteras. Nada de `setInterval` como motor.
 - Lógica independiente de la frecuencia de refresco (delta time, tope `MAX_DT`).
 - Pooling para proyectiles, enemigos, partículas y power-ups. Hitboxes menores que el sprite.
+- Sin cadenas ni objetos nuevos por entidad y fotograma (colores constantes, atlas de fuente cacheado).
 - Evitar `preventDefault` en atajos con Ctrl/Meta/Alt.
-- No enlazar manifest/SW hasta la Fase 8 (evita 404 en consola).
+- Los únicos archivos de imagen son los iconos de la PWA, generados por código (`tools/gen-icons.mjs`).
+
+## Rendimiento medido (Chromium, CPU x4 simulando Android de gama media, stage 7, 2 jugadores)
+update ≈ 0,3 ms, render ≈ 2,7 ms de media (máx. 7 ms) sobre 16,7 ms → 60 FPS sin fotogramas lentos.
 
 ## Limitaciones conocidas
 - El escalado es fraccional (ajustado a píxeles físicos); a ciertos tamaños algunos píxeles
@@ -88,6 +110,11 @@ Pendiente: `manifest.json`, `service-worker.js` e iconos (Fase 8).
 - Alabeo visual por estrechamiento del sprite (no hay fotogramas de alabeo dedicados).
 - La música usa un secuenciador con `setTimeout` (no el motor del juego); en pestañas en segundo
   plano el navegador lo ralentiza, pero el juego se pausa igualmente.
-- Pantalla completa no disponible en iPhone (Safari solo la permite en vídeo); la opción se oculta si no hay soporte.
+- Pantalla completa no disponible en iPhone (Safari solo la permite en vídeo); la opción se oculta si no hay
+  soporte. Instalada en el inicio de iOS, la app sí se abre a pantalla completa.
+- En horizontal el área 3:4 queda pequeña (los controles táctiles se dibujan dentro del canvas); se pausa y
+  se pide girar el móvil. No hay distribución horizontal dedicada.
+- Wake Lock solo existe en navegadores recientes (Chrome/Android, Safari 16.4+); sin él no pasa nada.
+- iOS no tiene diálogo de instalación ni `beforeinstallprompt`: solo instrucciones.
 - Solo probado en Chromium (Playwright, también con emulación táctil). Firefox, Safari/iOS y Android real pendientes de Fase 9.
 - Gamepad pendiente.

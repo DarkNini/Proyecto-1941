@@ -19,8 +19,10 @@ import { PowerupPool, randomPuType } from './powerups.js';
 import { resolveCollisions } from './collisions.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
+import { drawText } from './ui.js';
 import { store } from './storage.js';
 import * as audio from './audio.js';
+import { keepAwake } from './pwa.js';
 
 export class Game {
   constructor({ renderer, input, pointer, touch = null, debug = false, touchOnly = false }) {
@@ -55,6 +57,18 @@ export class Game {
 
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     window.addEventListener('pagehide', () => this.pause());
+
+    // Móvil girado a horizontal: el área 3:4 queda pequeña → pausa y aviso
+    this.landscape = false;
+    const onResize = () => {
+      const was = this.landscape;
+      this.landscape = this.touchOnly && window.innerWidth > window.innerHeight;
+      if (this.landscape && !was) this.pause();
+    };
+    window.addEventListener('resize', onResize);
+    onResize();
+
+    this._ms = { update: 0, render: 0 };
   }
 
   canJoin(i) { return i === 0 || !this.touchOnly; }
@@ -98,6 +112,7 @@ export class Game {
     this.menu.close();
     audio.startMusic();
     audio.resumeMusic();
+    keepAwake(true);
   }
 
   pause() {
@@ -105,6 +120,7 @@ export class Game {
     if (this.state !== 'play' || (this.menu.isOpen && !this.menu.counting)) return;
     this.menu.openPause();
     audio.pauseMusic();
+    keepAwake(false);
   }
 
   /** Reanudación controlada: cuenta atrás antes de volver al combate. */
@@ -113,9 +129,11 @@ export class Game {
   finishResume() {
     this.menu.close();
     audio.resumeMusic();
+    keepAwake(true);
   }
 
   quitToTitle() {
+    keepAwake(false);
     this._recordRun();
     this._resetRun();
     this.state = 'title';
@@ -136,6 +154,7 @@ export class Game {
     this.state = 'over';
     for (const p of this.players) if (p.state === 'dead') p.state = 'gone';
     this._recordRun();
+    keepAwake(false);
     audio.stopMusic();
     audio.sfxGameOver();
     this.menu.openGameOver();
@@ -191,7 +210,9 @@ export class Game {
           if (input.wasPressed('Digit1')) this._killPlayer(0);
           if (input.wasPressed('Digit2')) this._killPlayer(1);
         }
+        const t0 = performance.now();
         this.update(dt);
+        this._ms.update += (performance.now() - t0 - this._ms.update) * 0.1;
       }
     } else {
       if (this.state !== 'play') this.background.update(dt);
@@ -199,7 +220,9 @@ export class Game {
       this.menu.update(dt, input, this.pointer);
     }
 
+    const t1 = performance.now();
     this.render();
+    this._ms.render += (performance.now() - t1 - this._ms.render) * 0.1;
     input.endFrame();
     this.pointer.endFrame();
   };
@@ -426,9 +449,16 @@ export class Game {
     this.menu.draw(ctx);
     this.hud.drawToast(ctx);
 
+    if (this.landscape && this.menu.isOpen) {
+      ctx.fillStyle = 'rgba(120,20,10,0.92)';
+      ctx.fillRect(0, GAME_H - 64, GAME_W, 30);
+      drawText(ctx, 'GIRA EL MÓVIL A VERTICAL', GAME_W / 2, GAME_H - 56, { scale: 2, color: '#ffffff', align: 'center' });
+    }
+
     if (this.debug) {
       const y0 = 72;
-      r.text(`${this.fps.toFixed(0)} FPS  X${r.scale.toFixed(2)}  ${this.state}`, 6, y0, { size: 8, color: '#7dff7d' });
+      r.text(`${this.fps.toFixed(0)} FPS  UPD ${this._ms.update.toFixed(2)}MS  REN ${this._ms.render.toFixed(2)}MS  X${r.scale.toFixed(2)}  ${this.state}`,
+        6, y0, { size: 8, color: '#7dff7d' });
       for (const p of this.players) {
         r.text(`P${p.index + 1}:${p.state} HP:${p.hp} W:${p.weaponLevel} L:${p.loopCharges} CH:${p.chargeT.toFixed(1)}`,
           6, y0 + 10 + p.index * 10, { size: 8, color: '#7dff7d' });

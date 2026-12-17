@@ -7,8 +7,11 @@
 import { PARTICLE } from './config.js';
 import { drawText } from './ui.js';
 
+// Colores constantes: sin crear cadenas por partícula y fotograma
+const YELLOW = '#ffdc32', ORANGE = '#ff8c1e', RED = '#ff3c14', FLASH = '#fffff0', SPARK = '#ffffc8';
+
 function makeParticle() {
-  return { x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, size: 2, r: 255, g: 200, b: 50, active: false };
+  return { x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, size: 2, color: YELLOW, active: false };
 }
 
 export class ParticlePool {
@@ -16,12 +19,12 @@ export class ParticlePool {
     this.pool = Array.from({ length: size }, makeParticle);
   }
 
-  _spawn(x, y, vx, vy, life, size, r, g, b) {
+  _spawn(x, y, vx, vy, life, size, color) {
     for (const p of this.pool) {
       if (p.active) continue;
       p.x = x; p.y = y; p.vx = vx; p.vy = vy;
       p.life = life; p.maxLife = life;
-      p.size = size; p.r = r; p.g = g; p.b = b;
+      p.size = size; p.color = color;
       p.active = true;
       return p;
     }
@@ -36,16 +39,12 @@ export class ParticlePool {
       const spd = 40 + Math.random() * 100 * intensity;
       const life = 0.25 + Math.random() * 0.35;
       const size = 2 + Math.floor(Math.random() * 3);
-      // Color: amarillo → naranja → rojo
       const t = Math.random();
-      let r, g, b;
-      if (t < 0.33) { r = 255; g = 220; b = 50; }       // amarillo
-      else if (t < 0.66) { r = 255; g = 140; b = 30; }   // naranja
-      else { r = 255; g = 60; b = 20; }                   // rojo
-      this._spawn(x, y, Math.cos(a) * spd, Math.sin(a) * spd, life, size, r, g, b);
+      const color = t < 0.33 ? YELLOW : t < 0.66 ? ORANGE : RED;
+      this._spawn(x, y, Math.cos(a) * spd, Math.sin(a) * spd, life, size, color);
     }
     // Destello blanco central
-    this._spawn(x, y, 0, 0, 0.12, 6 * intensity, 255, 255, 240);
+    this._spawn(x, y, 0, 0, 0.12, 6 * intensity, FLASH);
   }
 
   /** Impacto pequeño: chispas. */
@@ -54,14 +53,14 @@ export class ParticlePool {
       const a = Math.random() * Math.PI * 2;
       const spd = 30 + Math.random() * 60;
       this._spawn(x, y, Math.cos(a) * spd, Math.sin(a) * spd,
-        0.12 + Math.random() * 0.15, 2, 255, 255, 200);
+        0.12 + Math.random() * 0.15, 2, SPARK);
     }
   }
 
   /** Puntuación flotante (se usa como "partícula" de texto en game.js). */
   spawnScore(x, y, value) {
     // Guardamos el valor en el campo 'size' como truco; lo dibujamos distinto
-    this._spawn(x, y, 0, -50, 0.7, -(value), 255, 255, 100);
+    this._spawn(x, y, 0, -50, 0.7, -(value), YELLOW);
   }
 
   update(dt) {
@@ -89,7 +88,7 @@ export class ParticlePool {
       }
 
       ctx.globalAlpha = f;
-      ctx.fillStyle = `rgb(${p.r},${p.g},${p.b})`;
+      ctx.fillStyle = p.color;
       const s = Math.round(p.size * (0.5 + 0.5 * f));
       ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
     }

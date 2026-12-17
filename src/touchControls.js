@@ -92,6 +92,8 @@ export class TouchControls {
     // Bloquear el comportamiento del navegador (scroll, zoom) sobre el canvas
     canvas.addEventListener('touchstart', (e) => e.preventDefault(), opt);
     canvas.addEventListener('touchmove', (e) => e.preventDefault(), opt);
+    // Mantener pulsado FIRE (Charge Shot) no debe abrir el menú contextual del sistema
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   /* ── Coordenadas ─────────────────────────────────────────────── */

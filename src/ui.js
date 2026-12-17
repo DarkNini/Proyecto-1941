@@ -102,29 +102,52 @@ function on(mask, x, y) {
   return x >= 0 && y >= -TOP && x < GW && y < GH && mask[(y + TOP) * GW + x] === '#';
 }
 
+/**
+ * Mapa de clases del atlas (0 vacío, 1 relleno, 2 contorno), calculado una sola vez.
+ * Cada color nuevo solo vuelca este mapa a un ImageData: <1 ms incluso en móviles lentos.
+ */
+const ATLAS_W = CHARS.length * CELL_W;
+const CLASSES = new Uint8Array(ATLAS_W * CELL_H);
+for (let i = 0; i < CHARS.length; i++) {
+  const m = MASKS[i], ox = i * CELL_W + 1, oy = 1 + TOP;
+  for (let y = -TOP - 1; y <= GH; y++) {
+    for (let x = -1; x <= GW; x++) {
+      const k = (oy + y) * ATLAS_W + ox + x;
+      if (on(m, x, y)) CLASSES[k] = 1;
+      else if (on(m, x - 1, y) || on(m, x + 1, y) || on(m, x, y - 1) || on(m, x, y + 1) ||
+        on(m, x - 1, y - 1) || on(m, x + 1, y - 1) || on(m, x - 1, y + 1) || on(m, x + 1, y + 1)) CLASSES[k] = 2;
+    }
+  }
+}
+
+/** Convierte cualquier color CSS a [r, g, b, a] usando la normalización del propio canvas. */
+function rgba(ctx, color) {
+  ctx.fillStyle = '#000';
+  ctx.fillStyle = color;
+  const s = ctx.fillStyle;
+  if (s[0] === '#') return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
+  const v = s.match(/[\d.]+/g).map(Number);
+  return [v[0], v[1], v[2], Math.round((v[3] === undefined ? 1 : v[3]) * 255)];
+}
+
 const atlases = new Map();
 
 function getAtlas(color, outline) {
   const key = color + '|' + (outline || '');
   let cv = atlases.get(key);
   if (cv) return cv;
-  const { canvas, ctx: c } = createCanvas(CHARS.length * CELL_W, CELL_H);
-  cv = canvas;
-  for (let i = 0; i < CHARS.length; i++) {
-    const m = MASKS[i], ox = i * CELL_W + 1, oy = 1 + TOP;
-    for (let y = -TOP - 1; y <= GH; y++) {
-      for (let x = -1; x <= GW; x++) {
-        if (on(m, x, y)) {
-          c.fillStyle = color;
-        } else if (outline && (
-          on(m, x - 1, y) || on(m, x + 1, y) || on(m, x, y - 1) || on(m, x, y + 1) ||
-          on(m, x - 1, y - 1) || on(m, x + 1, y - 1) || on(m, x - 1, y + 1) || on(m, x + 1, y + 1))) {
-          c.fillStyle = outline;
-        } else continue;
-        c.fillRect(ox + x, oy + y, 1, 1);
-      }
-    }
+  const { canvas, ctx } = createCanvas(ATLAS_W, CELL_H);
+  const fill = rgba(ctx, color);
+  const line = outline ? rgba(ctx, outline) : null;
+  const img = ctx.createImageData(ATLAS_W, CELL_H);
+  const d = img.data;
+  for (let k = 0; k < CLASSES.length; k++) {
+    const c = CLASSES[k] === 1 ? fill : CLASSES[k] === 2 ? line : null;
+    if (!c) continue;
+    d[k * 4] = c[0]; d[k * 4 + 1] = c[1]; d[k * 4 + 2] = c[2]; d[k * 4 + 3] = c[3];
   }
+  ctx.putImageData(img, 0, 0);
+  cv = canvas;
   atlases.set(key, cv);
   return cv;
 }
