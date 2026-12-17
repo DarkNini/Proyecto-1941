@@ -16,9 +16,10 @@ import { Lightning } from './lightning.js';
 
 export class Game {
   /** @param {{renderer:import('./renderer.js').Renderer, input:import('./input.js').Input, players?:number, debug?:boolean, touchOnly?:boolean}} o */
-  constructor({ renderer, input, players = 1, debug = false, touchOnly = false }) {
+  constructor({ renderer, input, touch = null, players = 1, debug = false, touchOnly = false }) {
     this.renderer = renderer;
     this.input = input;
+    this.touch = touch;              // TouchControls (puede ser null en PC puro)
     this.debug = debug;
     this.touchOnly = touchOnly;      // móvil/tablet sin teclado: solo existe el P1
     this.paused = false;
@@ -77,6 +78,7 @@ export class Game {
     if (raw > 0) this.fps += (1 / raw - this.fps) * 0.05;
 
     const input = this.input;
+    if (this.touch) this.touch.update(dt);
     if (input.wasPressed('Escape')) { this.paused = !this.paused; }
     if (input.wasPressed('F3')) this.debug = !this.debug;
     if (this.debug) {                           // depuración: 1 / 2 derriban a P1 / P2
@@ -183,6 +185,9 @@ export class Game {
       r.text('PAUSA', GAME_W / 2, GAME_H / 2 - 24, { size: 32, align: 'center', color: '#ffd84a' });
       r.text('Esc para reanudar', GAME_W / 2, GAME_H / 2 + 20, { size: 14, align: 'center' });
     }
+    // Controles táctiles (encima de todo menos debug)
+    if (this.touch) this.touch.draw(ctx);
+
     if (this.debug) {
       r.text(`${this.fps.toFixed(0)} FPS  x${r.scale.toFixed(2)}`, 6, 6, { size: 11, color: '#7dff7d' });
       for (const p of this.players) {
