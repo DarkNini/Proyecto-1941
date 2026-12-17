@@ -13,4 +13,5 @@ export const PLAYER = {
   margin: 22,       // distancia mínima al borde del área de juego
   bankSmooth: 12,   // suavizado de la inclinación (alabeo) visual
   propFps: 30,      // fotogramas/s de la animación de hélices
+  respawnDelay: 5,  // segundos de espera antes de poder reaparecer (si el compañero sigue vivo)
 };
