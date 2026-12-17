@@ -93,6 +93,22 @@ const toClient = (page, x, y) => G(page, ([x, y]) => {
   const s = window.__game.renderer.scale;
   return { x: r.left + x * s, y: r.top + y * s };
 }, [x, y]);
+/**
+ * ¿Puede este navegador reproducir audio en esta máquina? Firefox no arranca ningún AudioContext
+ * sin dispositivo de salida (p. ej. contenedores), ni siquiera con autoplay permitido.
+ */
+async function canPlayAudio() {
+  if (BROWSER !== 'firefox') return true;
+  const b = await engine.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0 } });
+  const p = await b.newPage();
+  const state = await p.evaluate(async () => {
+    const c = new AudioContext();
+    await Promise.race([c.resume(), new Promise((r) => setTimeout(r, 1000))]);
+    return c.state;
+  });
+  await b.close();
+  return state === 'running';
+}
 const noErrors = (errors) => check('sin errores ni avisos en consola', errors.length === 0, errors.slice(0, 3).join(' | '));
 
 /* ═══════════════════════ Suites ═══════════════════════ */
@@ -465,7 +481,11 @@ const SUITES = {
     check('no se crea AudioContext antes de un gesto', await G(page, () => window.__acs.length) === 0);
     await press(page, 'Enter', 400);
     const a = await G(page, () => window.__acs.map((c) => c.state));
-    check('PRESS START crea y arranca el AudioContext', a.length === 1 && a[0] === 'running', a.join(','));
+    if (await canPlayAudio()) {
+      check('PRESS START crea y arranca el AudioContext', a.length === 1 && a[0] === 'running', a.join(','));
+    } else {
+      check('PRESS START crea el AudioContext (sin dispositivo de audio aquí: no puede pasar a "running")', a.length === 1, a.join(','));
+    }
     await selectItem(page, '1 JUGADOR');
     await page.keyboard.down('Space'); await sleep(1500); await page.keyboard.up('Space');
     await press(page, 'Escape'); await press(page, 'Escape'); await sleep(2000);
@@ -475,7 +495,6 @@ const SUITES = {
   },
 
   async offline() {
-    if (BROWSER === 'firefox') { check('Service Worker (Firefox no lo permite en contexto automatizado sin HTTPS)', true, 'omitida'); return; }
     const { ctx, page, errors } = await open({}, '/');
     const sw = await G(page, async () => {
       await navigator.serviceWorker.ready;

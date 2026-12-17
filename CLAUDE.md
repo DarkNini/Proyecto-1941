@@ -122,9 +122,15 @@ Levanta su propio servidor (y lo apaga para la prueba sin conexión). Suites: `c
 simulado), `partida` (stage completo con bot → jefe → récord persistido + memoria), `almacenamiento`,
 `audio`, `offline`, `rendimiento`. Con CDP, `touchEnd` levanta exactamente los puntos indicados.
 
+Resultado (Fase 9): **Chromium 158: 81/81 · WebKit 26.6: 67/67 · Firefox 155: 67/67** (WebKit y Firefox
+omiten lo que necesita CDP: multitáctil y limitación de CPU). Firefox no arranca audio sin dispositivo
+de salida (contenedores): la suite lo detecta y solo exige que se cree el AudioContext.
+Para WebKit/Firefox: `node <playwright>/cli.js install-deps webkit firefox && node <playwright>/cli.js install webkit firefox`
+(el entorno en la nube "Proyecto-1941" lo hace en su script de inicio).
+
 Pendiente en dispositivos reales (no automatizable aquí): Safari iOS/iPadOS (audio tras el toque,
-"Añadir a inicio", zona segura del notch), Android Chrome (instalación, Wake Lock, rendimiento real),
-Firefox de escritorio y un mando físico.
+"Añadir a inicio", zona segura del notch), Android Chrome (instalación, Wake Lock, rendimiento real)
+y un mando físico.
 
 ## Rendimiento medido (Chromium, CPU x4 simulando Android de gama media, stage 7, 2 jugadores)
 update ≈ 0,3 ms, render ≈ 2,7 ms de media (máx. 7 ms) sobre 16,7 ms → 60 FPS sin fotogramas lentos.
@@ -141,7 +147,7 @@ update ≈ 0,3 ms, render ≈ 2,7 ms de media (máx. 7 ms) sobre 16,7 ms → 60 
   se pide girar el móvil. No hay distribución horizontal dedicada.
 - Wake Lock solo existe en navegadores recientes (Chrome/Android, Safari 16.4+); sin él no pasa nada.
 - iOS no tiene diálogo de instalación ni `beforeinstallprompt`: solo instrucciones.
-- Pruebas automatizadas solo en Chromium (Playwright, con emulación táctil y de móvil); los mandos se
-  probaron simulando la Gamepad API. Firefox, WebKit/Safari y dispositivos reales: ver "Pruebas".
+- Pruebas automatizadas en Chromium, WebKit y Firefox de escritorio (Playwright, con emulación táctil y
+  de móvil); los mandos se probaron simulando la Gamepad API. Dispositivos reales: ver "Pruebas".
 - En móviles pequeños (≤ 390 px de ancho) los textos secundarios a escala 1 ("1P", "HI-SCORE", ayudas
   de menú) miden ~5-6 px CSS; puntuaciones, vitalidad y menús (escala 2) miden 9-12 px.
